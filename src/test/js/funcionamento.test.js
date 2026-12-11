@@ -8,6 +8,85 @@ function ler(nome) {
     return fs.readFileSync(path.join(__dirname, "../../main/resources/static", nome), "utf8");
 }
 
+test("cardápio oferece acesso à conta fora do aviso administrativo", () => {
+    const html = ler("index.html");
+    const areaPublica = html.slice(0, html.indexOf('id="aviso-modo-admin"'));
+    assert.match(areaPublica, /<a\b[^>]*href="conta\.html"[^>]*>[\s\S]*?Entrar ou criar conta[\s\S]*?<\/a>/);
+    const aviso = html.slice(html.indexOf('id="aviso-modo-admin"'), html.indexOf('<section class="info-operacional"'));
+    assert.doesNotMatch(aviso, /href="conta\.html"/);
+});
+
+test("busca filtra todas as categorias sem diferenciar acentos", () => {
+    const codigo = ler("index.js");
+    const trecho = codigo.slice(codigo.indexOf("function filtrarCardapio("),
+        codigo.indexOf("function abrirAbaRastreioOculta("));
+    const prato = { textContent: "Bife acebolado", hidden: false };
+    const bebida = { textContent: "Água", hidden: false };
+    const secoes = {};
+    for (const [nome, itens] of Object.entries({
+        PRATOS_DO_DIA: [prato], PRINCIPAIS: [], SOBREMESA: [], BEBIDA: [bebida]
+    })) {
+        secoes[`aba-${nome}`] = { style: {}, querySelectorAll: seletor => seletor === ".menu-item" ? itens : [] };
+    }
+    secoes["aba-RASTREIO"] = { style: {} };
+    secoes["barra-flutuante"] = { style: {} };
+    secoes["busca-sem-resultados"] = { hidden: true };
+    let abaRestaurada;
+    const contexto = {
+        document: {
+            getElementById: id => secoes[id],
+            querySelectorAll: () => [],
+            querySelector: () => ({ classList: { add() {} } })
+        },
+        alternarAba: aba => { abaRestaurada = aba; }
+    };
+    vm.runInNewContext(trecho, contexto);
+    contexto.filtrarCardapio("agua");
+    assert.equal(prato.hidden, true);
+    assert.equal(bebida.hidden, false);
+    assert.equal(secoes["aba-BEBIDA"].style.display, "block");
+    contexto.filtrarCardapio("inexistente");
+    assert.equal(secoes["busca-sem-resultados"].hidden, false);
+    contexto.filtrarCardapio("");
+    assert.equal(prato.hidden, false);
+    assert.equal(bebida.hidden, false);
+    assert.equal(abaRestaurada, "PRATOS_DO_DIA");
+});
+
+test("botão de adicionar acompanha a quantidade na sacola", () => {
+    const codigo = ler("index.js");
+    const trecho = codigo.slice(codigo.indexOf("function atualizarContadoresCardapio()"),
+        codigo.indexOf("function executarMudarQuantidadeReal("));
+    const estado = {};
+    const botao = {};
+    const seletor = {
+        classList: { toggle: (classe, ativo) => { estado[classe] = ativo; } },
+        querySelector: () => botao
+    };
+    const contador = { closest: () => seletor };
+    const contexto = { catalogoProdutos: [{ id: 1 }], carrinho: {},
+        document: { getElementById: () => contador } };
+    vm.runInNewContext(trecho, contexto);
+    contexto.atualizarContadoresCardapio();
+    assert.equal(estado.vazio, true);
+    assert.equal(botao.textContent, "+ Adicionar");
+    contexto.carrinho[1] = { id: 1, quantidade: 2 };
+    contexto.atualizarContadoresCardapio();
+    assert.equal(contador.innerText, 2);
+    assert.equal(estado.vazio, false);
+    assert.equal(botao.textContent, "+");
+});
+
+test("descrições de produtos são exibidas como texto", () => {
+    const codigo = ler("index.js");
+    const trecho = codigo.slice(codigo.indexOf("function escaparDescricao("),
+        codigo.indexOf("async function carregarCardapio()"));
+    const contexto = {};
+    vm.runInNewContext(trecho, contexto);
+    assert.equal(contexto.escaparDescricao('<img src=x onerror="alert(1)">'),
+        "&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
+});
+
 test("controle de funcionamento aparece somente na aba de pedidos em andamento", () => {
     const html = ler("admin.html");
     const secoes = [...html.matchAll(/<section\b[^>]*id="([^"]+)"[^>]*>[\s\S]*?<\/section>/g)];

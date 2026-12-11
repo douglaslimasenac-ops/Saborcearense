@@ -47,6 +47,11 @@
             setInterval(verificarHorarioFuncionamento, 30000);
         });
         const DIAS_SEMANA = ["DOMINGO", "SEGUNDA", "TERCA", "QUARTA", "QUINTA", "SEXTA", "SABADO"];
+        function escaparDescricao(valor) {
+            return String(valor || "").replace(/[&<>"']/g, caractere =>
+                ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[caractere]);
+        }
+
         async function carregarCardapio() {
             try {
                 const res = await fetch(URL_BACKEND + "/api/cardapio");
@@ -111,9 +116,9 @@
                     
                     let controleHtml = `
                         <div class="seletor-quantidade">
-                            <button class="btn-qtd" onclick="mudarQuantidade(${item.id}, -1, '${item.nome}', ${item.preco})">-</button>
+                            <button class="btn-qtd btn-diminuir" aria-label="Diminuir quantidade" onclick="mudarQuantidade(${item.id}, -1, '${item.nome}', ${item.preco})">-</button>
                             <span class="qtd-numero" id="qtd-${item.id}">0</span>
-                            <button class="btn-qtd" onclick="mudarQuantidade(${item.id}, 1, '${item.nome}', ${item.preco})">+</button>
+                            <button class="btn-qtd btn-adicionar" aria-label="Adicionar produto" onclick="mudarQuantidade(${item.id}, 1, '${item.nome}', ${item.preco})">+ Adicionar</button>
                         </div>
                     `;
 
@@ -123,17 +128,20 @@
 
                     const itemHtml = `
                         <div id="item-${item.id}" class="menu-item ${esgotado ? 'item-esgotado' : ''}">
-                            <div style="display: flex; gap: 12px; align-items: center; flex: 1;">
+                            <div class="produto-conteudo">
                                 <div class="foto-produto-container">
                                     <img src="${fotoFinal}" alt="${item.nome}" loading="lazy" onerror="this.onerror=null; this.src='https://unsplash.com';">
                                 </div>
                                 <div class="item-info">
                                     <h4>${item.nome}</h4>
-                                    <span class="preco">R$ ${Number(item.preco).toFixed(2).replace('.', ',')}</span>
+                                    ${item.descricao ? `<p class="produto-descricao">${escaparDescricao(item.descricao)}</p>` : ""}
                                     ${fotoFinal.startsWith("/imagens/cardapio/") ? '<small class="imagem-ilustrativa">Imagem ilustrativa</small>' : ""}
                                 </div>
                             </div>
-                            <div class="controles">${controleHtml}</div>
+                            <div class="produto-rodape">
+                                <span class="preco">R$ ${Number(item.preco).toFixed(2).replace('.', ',')}</span>
+                                <div class="controles">${controleHtml}</div>
+                            </div>
                         </div>
                     `;
 
@@ -152,6 +160,8 @@
 
                 atualizarContadoresCardapio();
                 atualizarBloqueioFuncionamento();
+                const busca = document.getElementById("termo-busca");
+                if (busca && busca.value.trim()) filtrarCardapio(busca.value);
 
             } catch(e) { 
                 console.error("Erro ao carregar cardápio:", e); 
@@ -178,7 +188,7 @@
             document.querySelectorAll('.btn-aba').forEach(btn => {
                 btn.classList.remove('ativo');
             });
-            if (typeof event !== "undefined" && event.currentTarget) {
+            if (typeof event !== "undefined" && event.currentTarget && event.currentTarget.classList.contains('btn-aba')) {
                 event.currentTarget.classList.add('ativo');
             }
 
@@ -187,6 +197,48 @@
                 barraFlutuante.style.display = (nomeAba === 'RASTREIO') ? 'none' : 'flex';
             }
         }
+
+            function alternarBusca() {
+                const area = document.getElementById("busca-cardapio");
+                const entrada = document.getElementById("termo-busca");
+                area.hidden = !area.hidden;
+                document.querySelector(".botao-busca").setAttribute("aria-expanded", String(!area.hidden));
+                if (area.hidden) {
+                    entrada.value = "";
+                    filtrarCardapio("");
+                } else {
+                    entrada.focus();
+                }
+            }
+
+            function filtrarCardapio(valor) {
+                const termo = valor.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+                let encontrados = 0;
+                const secoes = ["PRATOS_DO_DIA", "PRINCIPAIS", "SOBREMESA", "BEBIDA"];
+                secoes.forEach(nome => {
+                    const secao = document.getElementById("aba-" + nome);
+                    let visiveis = 0;
+                    secao.querySelectorAll(".menu-item").forEach(item => {
+                        const texto = item.textContent.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+                        item.hidden = !!termo && !texto.includes(termo);
+                        if (!item.hidden) visiveis++;
+                    });
+                    secao.querySelectorAll("h3").forEach(titulo => {
+                        titulo.hidden = !!termo && !titulo.nextElementSibling.querySelector(".menu-item:not([hidden])");
+                    });
+                    if (termo) secao.style.display = visiveis ? "block" : "none";
+                    encontrados += visiveis;
+                });
+                document.getElementById("busca-sem-resultados").hidden = !termo || encontrados > 0;
+                if (termo) {
+                    document.getElementById("aba-RASTREIO").style.display = "none";
+                    document.getElementById("barra-flutuante").style.display = "flex";
+                    document.querySelectorAll(".btn-aba").forEach(btn => btn.classList.remove("ativo"));
+                } else {
+                    alternarAba("PRATOS_DO_DIA");
+                    document.querySelector(".btn-aba").classList.add("ativo");
+                }
+            }
 
         function abrirAbaRastreioOculta() {
             alternarAba('RASTREIO');
@@ -488,12 +540,14 @@ function atualizarContadoresCardapio() {
             total + (String(item.id) === String(produto.id) || String(item.id).startsWith(`${produto.id}-`)
                 ? Number(item.quantidade) : 0), 0);
         contador.innerText = quantidade;
+        const seletor = contador.closest(".seletor-quantidade");
+        seletor.classList.toggle("vazio", quantidade === 0);
+        const botao = seletor.querySelector(".btn-adicionar");
+        botao.textContent = quantidade === 0 ? "+ Adicionar" : "+";
     });
 }
 
 function executarMudarQuantidadeReal(idChave, valor, nome, preco, idOriginal, personalizacao) {
-    const idContadorVisual = idOriginal || idChave;
-
     if (!carrinho[idChave]) {
         if (valor <= 0) return;
         carrinho[idChave] = {
@@ -509,18 +563,7 @@ function executarMudarQuantidadeReal(idChave, valor, nome, preco, idOriginal, pe
     carrinho[idChave].quantidade += valor;
     if (carrinho[idChave].quantidade <= 0) delete carrinho[idChave];
 
-    // Sincroniza o contador numérico individual do cardápio principal
-    const elQtd = document.getElementById(`qtd-${idContadorVisual}`);
-    if (elQtd) {
-        let totalDestePrato = 0;
-        Object.values(carrinho).forEach(item => {
-            if (item.id == idContadorVisual || String(item.id).startsWith(idContadorVisual + "-")) {
-                totalDestePrato += item.quantidade;
-            }
-        });
-        elQtd.innerText = totalDestePrato;
-    }
-
+    atualizarContadoresCardapio();
     salvarCarrinho();
     atualizarValoresBarraFixo();
     renderizarItensSacola();

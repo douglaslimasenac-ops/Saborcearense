@@ -6,51 +6,55 @@
     <meta name="color-scheme" content="light">
     <meta name="theme-color" content="#faf6ee">
     <title>Sabor Cearense - Cardápio</title>
-    <link rel="stylesheet" href="style.css?v=4">
+    <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 
    <!-- CONTAINER CENTRAL DO APLICATIVO -->
 <div class="container">
     
-    <!-- CABEÇALHO COM BOTÃO DE ADMIN -->
-    <header class="header-app" style="position: relative;">
-        <button type="button" class="botao-compartilhar-site" onclick="compartilharSite()" aria-label="Compartilhar endereço do site" title="Compartilhar site">
-            <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
-                <circle cx="18" cy="5" r="2.3"></circle>
-                <circle cx="6" cy="12" r="2.3"></circle>
-                <circle cx="18" cy="19" r="2.3"></circle>
-                <path d="m8.1 11 7.8-4.5M8.1 13l7.8 4.5"></path>
-            </svg>
-        </button>
-        <a href="admin.html" title="Acessar Painel do Administrador" style="position: absolute; top: -10px; right: 10px; text-decoration: none; font-size: 1.4rem; color: #a0aec0; transition: color 0.2s;">⚙️</a>
+    <nav class="topo-cardapio" aria-label="Navegação principal">
+        <span class="marca-cardapio">🌵 Sabor Cearense</span>
+        <div class="topo-acoes">
+            <a class="link-conta" href="conta.html">👤 Entrar ou criar conta</a>
+            <button type="button" class="botao-busca" onclick="alternarBusca()" aria-label="Buscar no cardápio" aria-expanded="false" aria-controls="busca-cardapio">🔍</button>
+            <button type="button" class="botao-compartilhar-site" onclick="compartilharSite()" aria-label="Compartilhar endereço do site" title="Compartilhar site">
+                <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
+                    <circle cx="18" cy="5" r="2.3"></circle>
+                    <circle cx="6" cy="12" r="2.3"></circle>
+                    <circle cx="18" cy="19" r="2.3"></circle>
+                    <path d="m8.1 11 7.8-4.5M8.1 13l7.8 4.5"></path>
+                </svg>
+            </button>
+            <a class="link-admin" href="admin.html" aria-label="Acessar painel do administrador" title="Acessar Painel do Administrador">⚙️</a>
+        </div>
+    </nav>
+    <div id="busca-cardapio" class="busca-cardapio" hidden>
+        <label for="termo-busca">Buscar no cardápio</label>
+        <input id="termo-busca" type="search" placeholder="Digite o nome do prato" oninput="filtrarCardapio(this.value)">
+        <p id="busca-sem-resultados" role="status" hidden>Nenhum produto encontrado.</p>
+    </div>
+
+    <header class="header-app">
         <h1>🌵 Sabor Cearense 🌵</h1>
-        <p style="font-weight: 500; font-size: 1.1rem; margin-top: -5px;">Comida Caseira Legítima</p>
-        <p style="font-size: 0.9rem; font-weight: bold; color: #555; background: var(--primary); display: inline-block; padding: 4px 12px; border-radius: 20px;">🕒 Pedidos até 15h | 💳 Pix, Dinheiro, Cartão</p>
+        <p class="subtitulo-cardapio">Comida Caseira Legítima</p>
+        <div class="resumo-atendimento">
+            <div id="status-loja" class="status-barra">Carregando funcionamento...</div>
+            <span>🕒 Pedidos até 15h</span>
+            <span>🛵 Entrega em 40–50 min</span>
+            <span>💳 Pix, Dinheiro, Cartão</span>
+        </div>
     </header>
 
-    <!-- STATUS DE FUNCIONAMENTO -->
-    <div id="status-loja" class="status-barra">Carregando funcionamento...</div>
     <div id="aviso-modo-admin" role="status" hidden style="margin: 12px; padding: 14px; border: 1px solid #d99024; border-radius: 12px; background: #fff7e8; color: #4a3a29;">
         <strong id="mensagem-modo-admin"></strong>
         <div style="display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px;">
             <a href="admin.html?aba=cardapio">Editar cardápio no painel</a>
             <a href="index.html">Sair do modo administrativo</a>
         </div>
-        <p style="text-align: center;"><a href="conta.html">👤 Minha conta, dados e pedidos</a></p>
     </div>
 
     <section class="info-operacional" aria-label="Informações de atendimento">
-        <div class="info-operacional-grid">
-            <div class="info-operacional-item">
-                <span class="info-operacional-icone">🕒</span>
-                <span><strong>Pedidos até 15h</strong><small>Segunda a sábado</small></span>
-            </div>
-            <div class="info-operacional-item">
-                <span class="info-operacional-icone">🛵</span>
-                <span><strong>Entrega em 40–50 min</strong><small>Prazo estimado</small></span>
-            </div>
-        </div>
         <button type="button" id="open-tracking-btn" class="botao-rastreio" onclick="abrirAbaRastreioOculta()">
             <span class="botao-rastreio-icone">🔍</span>
             <span><strong>Já fez um pedido?</strong><small>Acompanhe sua entrega em tempo real</small></span>
@@ -69,7 +73,7 @@
     <!-- CONTEÚDO PRINCIPAL DO CARDÁPIO -->
     <main>
         <section id="aba-PRATOS_DO_DIA" class="menu-section">
-            <h2>🌹 Pratos do Dia</h2>
+            <h2>🌵 Pratos do Dia</h2>
             <div id="section-PRATOS_DO_DIA" class="menu-items"></div>
         </section>
 
@@ -139,10 +143,10 @@
         <!-- Botões de navegação (Agrupados à direita) -->
         <div class="cart-bar-acoes">
             <button class="cart-bar-ver" onclick="abrirSacola()">
-                🛒 Ver Sacola
+                Ver Sacola
             </button>
             <button class="cart-bar-avancar" onclick="irParaCheckout()">
-                Avançar ➔
+                Finalizar pedido ➔
             </button>
         </div>
 
@@ -186,7 +190,7 @@
 
     <!-- SCRIPTS DE LOGICA -->
     <script src="ordenar-itens.js"></script>
-    <script src="index.js?v=7"></script>
+    <script src="index.js?v=8"></script>
     <script src="chat-widget.js"></script>
     <!-- INTERCEPTADOR DE ACOMPANHAMENTOS DO SABOR CEARENSE -->
 <!-- SISTEMA AUTOMÁTICO DE ACAMPONHAMENTOS E SACOLA DO SABOR CEARENSE -->
