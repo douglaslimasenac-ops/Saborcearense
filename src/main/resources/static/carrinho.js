@@ -14,7 +14,6 @@ let preparacaoCategoriasCarrinho = Promise.resolve();
 let preparacaoContaCliente = Promise.resolve();
 let contaClienteAtiva = false;
 let falhaContaCliente = false;
-let perfilCliente = null;
 let enderecosCliente = [];
 
 const URL_API_BACKEND = window.location.origin;
@@ -83,10 +82,9 @@ async function carregarDadosConta(bairrosCarregados) {
         const resposta = await fetch(`${URL_API_BACKEND}/api/conta/perfil`, { cache: "no-store" });
         if (resposta.status === 401) return;
         if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
-        perfilCliente = await resposta.json();
+        const perfilCliente = await resposta.json();
         contaClienteAtiva = true;
         document.getElementById("aviso-conta-cliente").textContent = `Pedido vinculado à conta ${perfilCliente.email}.`;
-        document.getElementById("opcao-salvar-dados").hidden = false;
         for (const [id, campo] of [["nome", "nome"], ["telefone", "telefone"]]) {
             const entrada = document.getElementById(id);
             if (!entrada.value && perfilCliente[campo]) entrada.value = perfilCliente[campo];
@@ -130,35 +128,6 @@ function selecionarEnderecoSalvo() {
     }
     document.getElementById("aviso-endereco-salvo").textContent = !endereco || opcao ? "" :
         "O bairro deste endereço não está disponível. Selecione um bairro atendido.";
-}
-
-async function salvarDadosDaConta(nome, telefone, endereco, bairro, referencia, retirada) {
-    if (!contaClienteAtiva || !document.getElementById("salvar-dados-conta").checked) return;
-    const dados = {
-        nome, telefone,
-        endereco: retirada ? perfilCliente.endereco : endereco,
-        bairro: retirada ? perfilCliente.bairro : bairro,
-        referencia: retirada ? perfilCliente.referencia : referencia
-    };
-    const resposta = await fetch(`${URL_API_BACKEND}/api/conta/perfil`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", "X-Conta-Cliente": "1" },
-        body: JSON.stringify(dados)
-    });
-    if (!resposta.ok) throw new Error("Não foi possível salvar seus dados. Entre novamente na conta e tente outra vez.");
-    perfilCliente = await resposta.json();
-    const referenciaLimpa = (referencia || "").trim();
-    if (!retirada && !enderecosCliente.some(item => item.endereco === endereco.trim()
-            && item.bairro === bairro.trim() && (item.referencia || "") === referenciaLimpa)) {
-        const respostaEndereco = await fetch(`${URL_API_BACKEND}/api/conta/enderecos`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "X-Conta-Cliente": "1" },
-            body: JSON.stringify({ apelido: "Endereço do pedido", endereco: endereco.trim(), bairro: bairro.trim(),
-                referencia: referenciaLimpa, principal: enderecosCliente.length === 0 })
-        });
-        if (!respostaEndereco.ok) throw new Error("Não foi possível salvar o endereço. Tente novamente.");
-        enderecosCliente.push(await respostaEndereco.json());
-    }
 }
 
 async function prepararCategoriasCarrinho() {
@@ -615,14 +584,6 @@ async function enviarPedidoInterno(e) {
         : `${enderecoRua}, Bairro: ${bairroTextoPedido} (Ref: ${ref})`;
     if (enderecoCompleto.length > 255) {
         alert("O endereço e a referência estão muito longos. Abrevie os dados e tente novamente.");
-        return;
-    }
-    try {
-        await salvarDadosDaConta(nome, contatoTelefone, enderecoRua, bairroTextoPedido,
-            document.getElementById("ponto-referencia").value, isRetirada);
-    } catch (erro) {
-        console.error("Não foi possível salvar os dados da conta:", erro);
-        alert(erro.message);
         return;
     }
     // 4. Payload enviado ao backend

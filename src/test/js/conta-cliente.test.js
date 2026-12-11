@@ -214,14 +214,12 @@ test("confirmação remove o token da barra e envia a senha escolhida pelo titul
     assert.match(campos.mensagem.textContent, /Senha salva/);
 });
 
-test("checkout preenche e salva os dados da conta com a taxa atual do bairro", async () => {
+test("checkout preenche os dados da conta e usa a taxa atual do bairro", async () => {
     const codigo = ler("carrinho.js");
     const trecho = codigo.slice(codigo.indexOf("async function carregarDadosConta("),
         codigo.indexOf("async function prepararCategoriasCarrinho("));
     const campos = {
         "aviso-conta-cliente": {},
-        "opcao-salvar-dados": { hidden: true },
-        "salvar-dados-conta": { checked: true },
         "grupo-endereco-salvo": { hidden: true }, "aviso-endereco-salvo": {},
         "endereco-salvo": { value: "", options: [], replaceChildren(opcao) { this.options = [opcao]; },
             add(opcao) { this.options.push(opcao); }, addEventListener() {} },
@@ -231,25 +229,17 @@ test("checkout preenche e salva os dados da conta com a taxa atual do bairro", a
     };
     const perfil = { email: "teste@example.test", nome: "Ana", telefone: "123", endereco: "Rua A",
         bairro: "Tijuca", referencia: "Perto da praça" };
-    let gravacao;
-    const enderecosCriados = [];
     let taxa;
     const contexto = {
-        URL_API_BACKEND: "", perfilCliente: null, contaClienteAtiva: false, falhaContaCliente: false, enderecosCliente: [],
+        URL_API_BACKEND: "", contaClienteAtiva: false, falhaContaCliente: false, enderecosCliente: [],
         document: { getElementById: id => campos[id] },
         Option: function(texto, valor) { this.text = texto; this.value = valor; },
         atualizarTaxaEntrega(valor) { taxa = valor; },
         atualizarResumoFinanceiroTela() {},
-        fetch: async (url, opcoes = {}) => {
-            if (url.endsWith("/enderecos") && opcoes.method === "POST") {
-                const salvo = { id: 2, ...JSON.parse(opcoes.body) };
-                enderecosCriados.push(salvo);
-                return { ok: true, json: async () => salvo };
-            }
+        fetch: async url => {
             if (url.endsWith("/enderecos")) return { ok: true, json: async () => [
                 { id: 1, apelido: "Casa", principal: true, endereco: "Rua A", bairro: "Tijuca", referencia: "Perto da praça" }
             ] };
-            if (opcoes.method === "PUT") gravacao = JSON.parse(opcoes.body);
             return { ok: true, json: async () => perfil };
         },
         console
@@ -261,21 +251,11 @@ test("checkout preenche e salva os dados da conta com a taxa atual do bairro", a
     assert.equal(campos.endereco.value, "Rua A");
     assert.equal(taxa, "Tijuca|6.00");
     assert.equal(campos["grupo-endereco-salvo"].hidden, false);
-    await contexto.salvarDadosDaConta("Ana", "123", "Rua B", "Tijuca", "Padaria", false);
-    assert.equal(gravacao.endereco, "Rua B");
-    assert.equal(gravacao.referencia, "Padaria");
-    assert.equal(enderecosCriados.length, 1);
-    assert.equal(enderecosCriados[0].endereco, "Rua B");
-    await contexto.salvarDadosDaConta("Ana", "123", "Rua B", "Tijuca", "Padaria", false);
-    assert.equal(enderecosCriados.length, 1);
-    await contexto.salvarDadosDaConta("Ana", "123", "RETIRADA", "Retirada", "", true);
-    assert.equal(gravacao.endereco, "Rua A");
-    assert.equal(enderecosCriados.length, 1);
 });
 
 test("endereço salvo em bairro indisponível não mantém taxa anterior", () => {
     const codigo = ler("carrinho.js");
-    const trecho = codigo.slice(codigo.indexOf("function selecionarEnderecoSalvo()"), codigo.indexOf("async function salvarDadosDaConta("));
+    const trecho = codigo.slice(codigo.indexOf("function selecionarEnderecoSalvo()"), codigo.indexOf("async function prepararCategoriasCarrinho("));
     const campos = {
         "endereco-salvo": { value: "2" }, endereco: {}, "ponto-referencia": {},
         "bairro-entrega": { options: [{ value: "Tijuca|6.00" }], value: "Tijuca|6.00" },
@@ -295,6 +275,45 @@ test("endereço salvo em bairro indisponível não mantém taxa anterior", () =>
     assert.equal(contexto.bairroTextoSelecionado, "");
     assert.equal(atualizou, true);
     assert.match(campos["aviso-endereco-salvo"].textContent, /não está disponível/);
+});
+
+test("finalizar pedido não altera os dados nem os endereços salvos na conta", async () => {
+    const codigo = ler("carrinho.js");
+    const trecho = codigo.slice(codigo.indexOf("async function enviarPedido(e)"));
+    const chamadas = [];
+    const campos = {
+        nome: { value: "Ana" }, telefone: { value: "123" }, endereco: { value: "Rua nova, 10" },
+        "bairro-entrega": { value: "Tijuca|6.00" }, "ponto-referencia": { value: "" },
+        observacao: { value: "" }, pagamento: { value: "Pix" }
+    };
+    const carrinho = { 1: { nome: "Prato", preco: 20, quantidade: 1 } };
+    const contexto = {
+        URL_API_BACKEND: "http://localhost", envioEmAndamento: false, modoPedidoAdmin: false,
+        preparacaoCategoriasCarrinho: Promise.resolve(), preparacaoContaCliente: Promise.resolve(),
+        falhaContaCliente: false, contaClienteAtiva: true, tipoRecebimentoSelecionado: "ENTREGA",
+        taxaEntregaSelecionada: 6, catalogoProdutosCarrinho: [], chaveCarrinho: "carrinho",
+        armazenamentoCarrinho: { getItem: () => JSON.stringify(carrinho), removeItem() {} },
+        sessionStorage: { getItem: () => null }, localStorage: { setItem() {} },
+        document: { getElementById: id => campos[id] },
+        ordenarItensPorCategoria: itens => itens, FormData, Blob,
+        window: { location: {} }, console,
+        alert: mensagem => { throw new Error(mensagem); },
+        fetch: async (url, opcoes = {}) => {
+            chamadas.push({ url, opcoes });
+            return url.endsWith("/api/funcionamento")
+                ? { ok: true, json: async () => ({ aberto: true }) }
+                : { ok: true, json: async () => ({ numeroPedido: 42 }) };
+        }
+    };
+    vm.runInNewContext(trecho, contexto);
+    await contexto.enviarPedido();
+    assert.deepEqual(chamadas.map(chamada => chamada.url), [
+        "http://localhost/api/funcionamento", "http://localhost/api/pedidos"
+    ]);
+    assert.equal(chamadas[1].opcoes.headers["X-Conta-Cliente"], "1");
+    const pedido = JSON.parse(await chamadas[1].opcoes.body.get("pedido").text());
+    assert.match(pedido.endereco, /Rua nova, 10/);
+    assert.equal(contexto.window.location.href, "acompanhar.html?numero=42");
 });
 
 test("repetir pedido usa preços atuais e bloqueia produtos indisponíveis", async () => {
