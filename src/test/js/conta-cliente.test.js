@@ -12,8 +12,12 @@ function paginaConta(fragmento, chamadas, busca = "") {
     const campos = {};
     function campo(id) {
         if (!campos[id]) campos[id] = {
-            id, hidden: true, values: {}, botao: { disabled: false }, eventos: {},
+            id, hidden: true, values: {}, botao: { disabled: false }, eventos: {}, atributos: {},
             addEventListener(tipo, funcao) { this.eventos[tipo] = funcao; },
+            setAttribute(nome, valor) { this.atributos[nome] = valor; },
+            getAttribute(nome) { return this.atributos[nome]; },
+            classList: { toggle() {} },
+            focus() {},
             querySelector() { return this.botao; },
             reset() {}
         };
@@ -111,6 +115,35 @@ test("menu da conta mostra apenas a seção escolhida e respeita navegação pel
     assert.deepEqual(paineis.map(painel => painel.hidden), [true, true, false]);
 });
 
+test("menu do celular abre, fecha ao trocar de seção e aceita Escape", () => {
+    const codigo = ler("conta.js");
+    const trecho = codigo.slice(codigo.indexOf("function iniciarMenuCliente()"), codigo.indexOf("function avisar("));
+    const estado = {};
+    const menu = { classList: { toggle(_nome, aberto) { estado.aberto = aberto; } },
+        addEventListener(tipo, funcao) { this[tipo] = funcao; } };
+    const botao = { atributos: { "aria-expanded": "false" },
+        addEventListener(tipo, funcao) { this[tipo] = funcao; },
+        setAttribute(nome, valor) { this.atributos[nome] = valor; },
+        getAttribute(nome) { return this.atributos[nome]; },
+        focus() { estado.foco = true; } };
+    const link = { addEventListener(_tipo, funcao) { this.clicar = funcao; } };
+    const sair = { addEventListener() {} };
+    const contexto = { linksCliente: [link], window: { addEventListener() {} },
+        document: { getElementById: id => ({ "menu-cliente": menu, "botao-menu-cliente": botao, sair })[id] } };
+    vm.runInNewContext(trecho, contexto);
+    botao.click();
+    assert.equal(estado.aberto, true);
+    assert.equal(botao.atributos["aria-expanded"], "true");
+    assert.equal(botao.atributos["aria-label"], "Fechar menu");
+    link.clicar();
+    assert.equal(estado.aberto, false);
+    assert.equal(botao.atributos["aria-expanded"], "false");
+    botao.click();
+    menu.keydown({ key: "Escape" });
+    assert.equal(estado.aberto, false);
+    assert.equal(estado.foco, true);
+});
+
 test("resumo da conta usa nome e favoritos reais e incentiva completar dados", () => {
     const codigo = ler("conta.js");
     const trecho = codigo.slice(codigo.indexOf("function atualizarResumoPerfil()"), codigo.indexOf("async function api("));
@@ -121,8 +154,9 @@ test("resumo da conta usa nome e favoritos reais e incentiva completar dados", (
     };
     vm.runInNewContext(trecho, contexto);
     contexto.atualizarResumoPerfil();
-    assert.equal(elementos["saudacao-cliente"].textContent, "Olá, Maria!");
-    assert.equal(elementos["perfil-inicial"].textContent, "M");
+    assert.equal(elementos["saudacao-cliente"].textContent, "Maria Silva");
+    assert.equal(elementos["perfil-inicial"].textContent, "MS");
+    assert.equal(elementos["telefone-cliente"].hidden, true);
     assert.equal(elementos["total-favoritos"].textContent, "2 pratos salvos");
     assert.match(elementos["resumo-perfil"].textContent, /Complete seus dados/);
     contexto.perfilAtual = { nome: "", favoritos: [], telefone: "", endereco: "", bairro: "" };
@@ -133,15 +167,18 @@ test("resumo da conta usa nome e favoritos reais e incentiva completar dados", (
     contexto.perfilAtual = { nome: "Ana", favoritos: [1], telefone: "123", endereco: "Rua A", bairro: "Centro" };
     contexto.enderecosSalvos = [{ id: 1 }];
     contexto.atualizarResumoPerfil();
+    assert.equal(elementos["telefone-cliente"].textContent, "123");
+    assert.equal(elementos["telefone-cliente"].hidden, false);
     assert.equal(elementos["total-favoritos"].textContent, "1 prato salvo");
     assert.equal(elementos["resumo-perfil"].textContent, "Dados de contato e entrega");
 });
 
-test("favoritos e sugestões oferecem link para o produto no cardápio", () => {
+test("favoritos oferecem link para o produto no cardápio", () => {
     const codigo = ler("conta.js");
     const trecho = codigo.slice(codigo.indexOf("function criarTexto("), codigo.indexOf("async function carregarProdutos()"));
     function elemento(tag) {
-        return { tag, filhos: [], appendChild(filho) { this.filhos.push(filho); }, replaceChildren() { this.filhos = []; } };
+        return { tag, filhos: [], appendChild(filho) { this.filhos.push(filho); },
+            replaceChildren() { this.filhos = []; }, setAttribute() {}, addEventListener() {} };
     }
     const lista = elemento("div");
     const contexto = {
@@ -149,10 +186,69 @@ test("favoritos e sugestões oferecem link para o produto no cardápio", () => {
         document: { getElementById: () => lista, createElement: elemento }
     };
     vm.runInNewContext(trecho, contexto);
-    contexto.mostrarProdutos("sugestoes", [{ id: 12, nome: "Frango", preco: 25 }], false);
-    const link = lista.filhos[0].filhos.find(filho => filho.tag === "a");
+    contexto.mostrarProdutos("favoritos", [{ id: 12, nome: "Frango", preco: 25, disponivel: true }]);
+    const link = lista.filhos[0].filhos[1].filhos.find(filho => filho.tag === "a");
     assert.equal(link.href, "index.html?produto=12");
     assert.equal(link.textContent, "Ver no cardápio");
+});
+
+test("busca encontra pratos inclusive indisponíveis e permite favoritar e remover", async () => {
+    const codigo = ler("conta.js");
+    const trecho = codigo.slice(codigo.indexOf("function criarTexto("), codigo.indexOf("async function repetirPedido("));
+    function elemento(tag = "div") {
+        return { tag, filhos: [], eventos: {}, appendChild(filho) { this.filhos.push(filho); },
+            replaceChildren() { this.filhos = []; }, addEventListener(tipo, funcao) { this.eventos[tipo] = funcao; },
+            setAttribute() {} };
+    }
+    const listas = { favoritos: elemento(), catalogo: elemento(), "busca-favoritos": { value: "" } };
+    const chamadas = [];
+    let favoritos = [];
+    const contexto = {
+        perfilAtual: { favoritos }, geracaoConta: 0, catalogoProdutosConta: null,
+        document: { getElementById: id => listas[id], createElement: elemento },
+        atualizarResumoPerfil() {}, avisar(mensagem) { throw new Error(mensagem); }, console,
+        api: async (url, opcoes = {}) => {
+            chamadas.push(url);
+            if (url === "/api/cardapio") return [
+                { id: 12, nome: "Baião de dois", preco: 25, disponivel: false },
+                { id: 13, nome: "Frango", preco: 20, disponivel: true }
+            ];
+            assert.equal(url, "/api/conta/favoritos/12");
+            favoritos = opcoes.method === "PUT" ? [12] : [];
+            return { favoritos };
+        }
+    };
+    vm.runInNewContext(trecho, contexto);
+    await contexto.carregarProdutos();
+    assert.match(listas.catalogo.filhos[0].textContent, /Digite o nome/);
+    listas["busca-favoritos"].value = "BAIAO";
+    contexto.filtrarCatalogoFavoritos();
+    assert.equal(listas.catalogo.filhos.length, 1);
+    assert.match(listas.catalogo.filhos[0].filhos[0].filhos[1].textContent, /Indisponível/);
+    await listas.catalogo.filhos[0].filhos[1].filhos.find(filho => filho.tag === "button").eventos.click();
+    assert.equal(listas.favoritos.filhos[0].filhos[0].filhos[0].textContent, "Baião de dois");
+    await listas.favoritos.filhos[0].filhos[1].filhos.find(filho => filho.tag === "button").eventos.click();
+    assert.equal(listas.favoritos.filhos[0].textContent, "Você ainda não salvou favoritos.");
+    listas["busca-favoritos"].value = "inexistente";
+    contexto.filtrarCatalogoFavoritos();
+    assert.equal(listas.catalogo.filhos[0].textContent, "Nenhum prato encontrado.");
+    assert.equal(chamadas.includes("/api/conta/sugestoes"), false);
+});
+
+test("consulta de favoritos atrasada não atualiza a conta depois da saída", async () => {
+    const codigo = ler("conta.js");
+    const trecho = codigo.slice(codigo.indexOf("async function carregarProdutos()"), codigo.indexOf("async function repetirPedido("));
+    let resolver;
+    const contexto = {
+        geracaoConta: 0,
+        api: () => new Promise(resolve => { resolver = resolve; }),
+        mostrarProdutos() { throw new Error("Não deve atualizar a página após sair"); }
+    };
+    vm.runInNewContext(trecho, contexto);
+    const carregando = contexto.carregarProdutos();
+    contexto.geracaoConta++;
+    resolver([]);
+    await carregando;
 });
 
 test("cardápio mostra o primeiro nome somente para conta autenticada", async () => {
@@ -219,7 +315,7 @@ test("checkout preenche os dados da conta e usa a taxa atual do bairro", async (
     const trecho = codigo.slice(codigo.indexOf("async function carregarDadosConta("),
         codigo.indexOf("async function prepararCategoriasCarrinho("));
     const campos = {
-        "aviso-conta-cliente": {},
+        "aviso-conta-cliente": { hidden: true },
         "grupo-endereco-salvo": { hidden: true }, "aviso-endereco-salvo": {},
         "endereco-salvo": { value: "", options: [], replaceChildren(opcao) { this.options = [opcao]; },
             add(opcao) { this.options.push(opcao); }, addEventListener() {} },
@@ -247,10 +343,35 @@ test("checkout preenche os dados da conta e usa a taxa atual do bairro", async (
     vm.runInNewContext(trecho, contexto);
     await contexto.carregarDadosConta(Promise.resolve());
     assert.equal(contexto.contaClienteAtiva, true);
+    assert.equal(campos["aviso-conta-cliente"].hidden, true);
     assert.equal(campos.nome.value, "Ana");
     assert.equal(campos.endereco.value, "Rua A");
     assert.equal(taxa, "Tijuca|6.00");
     assert.equal(campos["grupo-endereco-salvo"].hidden, false);
+});
+
+test("checkout convida visitante a entrar e informa falha de consulta", async () => {
+    const codigo = ler("carrinho.js");
+    const trecho = codigo.slice(codigo.indexOf("async function carregarDadosConta("),
+        codigo.indexOf("function selecionarEnderecoSalvo()"));
+    const aviso = { hidden: true };
+    let status = 401;
+    const contexto = {
+        URL_API_BACKEND: "", falhaContaCliente: false,
+        document: { getElementById: () => aviso },
+        fetch: async () => ({ status, ok: false }),
+        console: { error() {} }
+    };
+    vm.runInNewContext(trecho, contexto);
+    await contexto.carregarDadosConta(Promise.resolve());
+    assert.equal(aviso.hidden, false);
+    assert.equal(contexto.falhaContaCliente, false);
+    status = 500;
+    aviso.hidden = true;
+    await contexto.carregarDadosConta(Promise.resolve());
+    assert.equal(aviso.hidden, false);
+    assert.match(aviso.textContent, /Não foi possível verificar sua conta/);
+    assert.equal(contexto.falhaContaCliente, true);
 });
 
 test("endereço salvo em bairro indisponível não mantém taxa anterior", () => {
@@ -277,16 +398,19 @@ test("endereço salvo em bairro indisponível não mantém taxa anterior", () =>
     assert.match(campos["aviso-endereco-salvo"].textContent, /não está disponível/);
 });
 
-test("finalizar pedido não altera os dados nem os endereços salvos na conta", async () => {
+test("finalizar pedido mantém os dados da conta e envia a forma de pagamento escolhida", async () => {
     const codigo = ler("carrinho.js");
     const trecho = codigo.slice(codigo.indexOf("async function enviarPedido(e)"));
     const chamadas = [];
     const campos = {
         nome: { value: "Ana" }, telefone: { value: "123" }, endereco: { value: "Rua nova, 10" },
         "bairro-entrega": { value: "Tijuca|6.00" }, "ponto-referencia": { value: "" },
-        observacao: { value: "" }, pagamento: { value: "Pix" }
+        observacao: { value: "" }, "tipo-cartao": { value: "Cartão de Crédito" },
+        "precisa-troco": { checked: true },
+        "troco-para": { value: "50", checkValidity: () => true }
     };
     const carrinho = { 1: { nome: "Prato", preco: 20, quantidade: 1 } };
+    let opcao = "Pix";
     const contexto = {
         URL_API_BACKEND: "http://localhost", envioEmAndamento: false, modoPedidoAdmin: false,
         preparacaoCategoriasCarrinho: Promise.resolve(), preparacaoContaCliente: Promise.resolve(),
@@ -294,7 +418,7 @@ test("finalizar pedido não altera os dados nem os endereços salvos na conta", 
         taxaEntregaSelecionada: 6, catalogoProdutosCarrinho: [], chaveCarrinho: "carrinho",
         armazenamentoCarrinho: { getItem: () => JSON.stringify(carrinho), removeItem() {} },
         sessionStorage: { getItem: () => null }, localStorage: { setItem() {} },
-        document: { getElementById: id => campos[id] },
+        document: { getElementById: id => campos[id], querySelector: () => ({ value: opcao }) },
         ordenarItensPorCategoria: itens => itens, FormData, Blob,
         window: { location: {} }, console,
         alert: mensagem => { throw new Error(mensagem); },
@@ -305,15 +429,62 @@ test("finalizar pedido não altera os dados nem os endereços salvos na conta", 
                 : { ok: true, json: async () => ({ numeroPedido: 42 }) };
         }
     };
+    const funcaoPagamento = codigo.slice(codigo.indexOf("function formaPagamentoSelecionada()"),
+        codigo.indexOf("function atualizarCampoTroco()"));
+    vm.runInNewContext(funcaoPagamento + trecho, contexto);
+    for (const [selecionada, tipoCartao, esperada] of [
+        ["Pix", "", "Pix"], ["Cartão", "Cartão de Crédito", "Cartão de Crédito"],
+        ["Cartão", "Cartão de Débito", "Cartão de Débito"], ["Dinheiro", "", "Dinheiro"]
+    ]) {
+        opcao = selecionada;
+        campos["tipo-cartao"].value = tipoCartao;
+        chamadas.length = 0;
+        await contexto.enviarPedido();
+        assert.deepEqual(chamadas.map(chamada => chamada.url), [
+            "http://localhost/api/funcionamento", "http://localhost/api/pedidos"
+        ]);
+        assert.equal(chamadas[1].opcoes.headers["X-Conta-Cliente"], "1");
+        const pedido = JSON.parse(await chamadas[1].opcoes.body.get("pedido").text());
+        assert.match(pedido.endereco, /Rua nova, 10/);
+        assert.equal(pedido.formaPagamento, esperada);
+        assert.equal(pedido.trocoPara, esperada === "Dinheiro" ? 50 : null);
+        assert.equal(contexto.window.location.href, "acompanhar.html?numero=42");
+    }
+});
+
+test("seleção de pagamento mostra opções de cartão e troco somente quando necessárias", () => {
+    const codigo = ler("carrinho.js");
+    const trecho = codigo.slice(codigo.indexOf("function controlarExibicaoPagamento("),
+        codigo.indexOf("function atualizarEtapaCheckout("));
+    const campos = {
+        "container-pix-dinamico": { style: {} }, "container-troco": {}, "grupo-tipo-cartao": {},
+        "tipo-cartao": { value: "Cartão de Débito" }, "precisa-troco": { checked: false },
+        "campos-troco": {}, "troco-para": {}
+    };
+    let opcao = "Cartão";
+    const contexto = { document: { getElementById: id => campos[id], querySelector: () => ({ value: opcao }) } };
     vm.runInNewContext(trecho, contexto);
-    await contexto.enviarPedido();
-    assert.deepEqual(chamadas.map(chamada => chamada.url), [
-        "http://localhost/api/funcionamento", "http://localhost/api/pedidos"
-    ]);
-    assert.equal(chamadas[1].opcoes.headers["X-Conta-Cliente"], "1");
-    const pedido = JSON.parse(await chamadas[1].opcoes.body.get("pedido").text());
-    assert.match(pedido.endereco, /Rua nova, 10/);
-    assert.equal(contexto.window.location.href, "acompanhar.html?numero=42");
+    contexto.controlarExibicaoPagamento(opcao);
+    assert.equal(campos["grupo-tipo-cartao"].hidden, false);
+    assert.equal(campos["container-troco"].hidden, true);
+    assert.equal(contexto.formaPagamentoSelecionada(), "Cartão de Débito");
+    opcao = "Dinheiro";
+    contexto.controlarExibicaoPagamento(opcao);
+    assert.equal(campos["grupo-tipo-cartao"].hidden, true);
+    assert.equal(campos["container-troco"].hidden, false);
+    assert.equal(campos["campos-troco"].hidden, true);
+    assert.equal(campos["troco-para"].required, false);
+    campos["precisa-troco"].checked = true;
+    contexto.atualizarCampoTroco();
+    assert.equal(campos["campos-troco"].hidden, false);
+    assert.equal(campos["troco-para"].required, true);
+    campos["precisa-troco"].checked = false;
+    contexto.atualizarCampoTroco();
+    assert.equal(campos["campos-troco"].hidden, true);
+    opcao = "Pix";
+    contexto.controlarExibicaoPagamento(opcao);
+    assert.equal(campos["container-pix-dinamico"].style.display, "block");
+    assert.equal(campos["troco-para"].required, false);
 });
 
 test("repetir pedido usa preços atuais e bloqueia produtos indisponíveis", async () => {
@@ -347,14 +518,18 @@ test("conta mostra todos os pedidos ativos e atualiza o status automaticamente",
     const codigo = ler("conta.js");
     const trecho = codigo.slice(codigo.indexOf("function pararAtualizacaoPedidos()"), codigo.indexOf("async function carregarConta()"));
     function elemento(tag = "div") {
-        return { tag, children: [], textContent: "", appendChild(filho) { this.children.push(filho); },
-            replaceChildren() { this.children = []; }, addEventListener() {} };
+        return { tag, children: [], textContent: "", style: {}, atributos: {},
+            appendChild(filho) { this.children.push(filho); },
+            replaceChildren() { this.children = []; }, addEventListener() {},
+            setAttribute(nome, valor) { this.atributos[nome] = valor; } };
     }
     const elementos = {};
     let pedidos = [
-        { numeroPedido: 1, status: "RECEBIDO", retirada: false, dataCriacao: "2026-01-01", valorTotal: 10, itens: "[]" },
+        { numeroPedido: 1, status: "RECEBIDO", retirada: false, dataCriacao: "2026-01-01", valorTotal: 10,
+            itens: '[{"quantidade":1,"nome":"Prato"}]' },
         { numeroPedido: 2, status: "ENTREGA", retirada: true, dataCriacao: "2026-01-01", valorTotal: 20, itens: "[]" },
-        { numeroPedido: 3, status: "ENTREGUE", retirada: false, dataCriacao: "2026-01-01", valorTotal: 30, itens: "[]" }
+        { numeroPedido: 3, status: "ENTREGUE", retirada: false, dataCriacao: "2026-01-01T12:15:00", valorTotal: 30,
+            itens: '[{"quantidade":1,"nome":"Baião de dois"},{"quantidade":2,"nome":"Suco"}]' }
     ];
     let proximaAtualizacao;
     const contexto = {
@@ -368,12 +543,33 @@ test("conta mostra todos os pedidos ativos e atualiza o status automaticamente",
     await contexto.iniciarAtualizacaoPedidos();
     assert.equal(elementos["pedidos-ativos"].children.length, 2);
     assert.equal(elementos["pedidos-ativos"].children[1].children[0].children[1].textContent, "Pronto para retirada");
-    assert.equal(elementos["pedidos-ativos"].children[0].children[1].href, "acompanhar.html?numero=1");
+    const ativo = elementos["pedidos-ativos"].children[0];
+    assert.match(ativo.children[0].children[0].textContent, /^#1 · /);
+    assert.equal(ativo.children[1].textContent, "1x Prato");
+    assert.equal(ativo.children[2].children[0].atributos["aria-current"], "step");
+    assert.equal(ativo.children[2].children[2].children[1].textContent, "A caminho");
+    assert.equal(ativo.children[3].children[0].style.width, "25%");
+    assert.equal(ativo.children[4].children[0].textContent, "Total: R$ 10,00");
+    assert.equal(ativo.children[4].children[1].children.length, 1);
+    assert.equal(ativo.children[4].children[1].children[0].textContent, "Pedir novamente");
+    const retirada = elementos["pedidos-ativos"].children[1];
+    assert.equal(retirada.children[2].children[2].children[1].textContent, "Pronto para retirada");
+    assert.equal(retirada.children[2].children[3].children[1].textContent, "Retirado");
+    assert.equal(retirada.children[3].children[0].style.width, "75%");
     pedidos = [{ ...pedidos[0], status: "ENTREGUE" }, { ...pedidos[1], status: "PREPARO" }, pedidos[2]];
     await proximaAtualizacao();
     assert.equal(elementos["pedidos-ativos"].children.length, 1);
     assert.equal(elementos["pedidos-ativos"].children[0].children[0].children[1].textContent, "Em preparo");
+    assert.equal(elementos["pedidos-ativos"].children[0].children[2].children[1].atributos["aria-current"], "step");
+    assert.equal(elementos["pedidos-ativos"].children[0].children[3].children[0].style.width, "50%");
     assert.equal(elementos.pedidos.children.length, 3);
+    const entregue = elementos.pedidos.children[2];
+    assert.match(entregue.children[0].children[0].textContent, /^#3 · /);
+    assert.equal(entregue.children[0].children[1].textContent, "Entregue");
+    assert.equal(entregue.children[1].textContent, "1x Baião de dois, 2x Suco");
+    assert.equal(entregue.children[2].children[0].textContent, "Total: R$ 30,00");
+    assert.equal(entregue.children[2].children[1].children[0].href, "acompanhar.html?numero=3");
+    assert.equal(entregue.children[2].children[1].children[1].textContent, "Pedir novamente");
 });
 
 test("atualização atrasada não exibe pedidos após sair da conta", async () => {
@@ -403,7 +599,7 @@ test("sessão expirada encerra o acompanhamento e pede novo login", async () => 
     const contexto = {
         geracaoPedidos: 0, geracaoConta: 0, timerPedidos: null, ultimaListaPedidos: null, perfilAtual: {},
         areaCliente: { hidden: false }, areaAcesso: { hidden: true },
-        document: { body: { classList: { remove() {} } } },
+        document: { body: { classList: { remove() {} } }, getElementById: () => ({ value: "busca anterior" }) },
         api: async () => { const erro = new Error("Sessão expirada"); erro.status = 401; throw erro; },
         mostrarTelaAcesso: valor => { tela = valor; }, avisar: valor => { aviso = valor; },
         setTimeout() { throw new Error("Não deve reagendar"); }, clearTimeout() {}, console

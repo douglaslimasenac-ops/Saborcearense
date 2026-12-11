@@ -395,6 +395,48 @@
             color: #766b5f;
             font-size: 0.75rem;
         }
+        .opcoes-pagamento {
+            display: grid;
+            gap: 8px;
+            margin: 0;
+            padding: 0;
+            border: 0;
+        }
+        .opcoes-pagamento legend {
+            margin-bottom: 10px;
+            color: #5f5448;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+        .opcao-pagamento {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-height: 46px;
+            padding: 10px 12px;
+            border: 1px solid #e3d8c8;
+            border-radius: 9px;
+            background: #fff;
+            color: #30291f;
+            cursor: pointer;
+            font-size: 0.92rem;
+        }
+        .opcao-pagamento:has(input:checked) {
+            border-color: #c78832;
+            background: #fff8eb;
+        }
+        .opcao-pagamento input {
+            flex: 0 0 auto;
+            width: 17px;
+            height: 17px;
+            margin: 0;
+            accent-color: #c77b18;
+        }
+        .opcao-pagamento .icone-pagamento {
+            width: 22px;
+            text-align: center;
+        }
+        .opcoes-pagamento .form-grupo { margin: 4px 0 6px; }
         .aviso-retirada {
             margin: 0;
             padding: 12px;
@@ -555,7 +597,7 @@
             <div class="secao-card">
                 <h2>👤 Seus dados</h2>
                 <p class="secao-intro">Informe como podemos identificar e contatar você.</p>
-                <p id="aviso-conta-cliente"><a href="conta.html">Entre ou crie sua conta</a> para acompanhar seus pedidos e usar seus dados salvos.</p>
+                <p id="aviso-conta-cliente" role="status" hidden><a href="conta.html">Entre ou crie sua conta</a> para acompanhar seus pedidos e usar seus dados salvos.</p>
                 <div class="form-grupo">
                     <label for="nome">Nome Completo</label>
                     <input type="text" id="nome" required placeholder="Digite o nome de quem vai receber">
@@ -636,15 +678,31 @@
                         As entregas começam a partir das 11:30. Assim que o restaurante iniciar as entregas, seu pedido será preparado e despachado.
                     </div>
                 </div>
-                <div class="form-grupo">
-                    <label for="pagamento">Escolha como deseja pagar:</label>
-                    <select id="pagamento" required onchange="controlarExibicaoPagamento(this.value)">
-                        <option value="Pix" selected>Pix (na entrega ou retirada)</option>
-                        <option value="Dinheiro">Dinheiro (Pagar na Entrega)</option>
-                        <option value="Cartão de Crédito">Cartão de Crédito (Na Entrega)</option>
-                        <option value="Cartão de Débito">Cartão de Débito (Na Entrega)</option>
-                    </select>
-                </div>
+                <fieldset class="opcoes-pagamento">
+                    <legend>Escolha como deseja pagar</legend>
+                    <label class="opcao-pagamento">
+                        <input type="radio" name="forma-pagamento" value="Pix" checked onchange="controlarExibicaoPagamento(this.value)">
+                        <span class="icone-pagamento" aria-hidden="true">❖</span>
+                        <span>Pix (na entrega ou retirada)</span>
+                    </label>
+                    <label class="opcao-pagamento">
+                        <input type="radio" name="forma-pagamento" value="Cartão" onchange="controlarExibicaoPagamento(this.value)">
+                        <span class="icone-pagamento" aria-hidden="true">💳</span>
+                        <span>Cartão de crédito / débito (na entrega ou retirada)</span>
+                    </label>
+                    <div class="form-grupo" id="grupo-tipo-cartao" hidden>
+                        <label for="tipo-cartao">Tipo de cartão</label>
+                        <select id="tipo-cartao">
+                            <option value="Cartão de Crédito">Crédito</option>
+                            <option value="Cartão de Débito">Débito</option>
+                        </select>
+                    </div>
+                    <label class="opcao-pagamento">
+                        <input type="radio" name="forma-pagamento" value="Dinheiro" onchange="controlarExibicaoPagamento(this.value)">
+                        <span class="icone-pagamento" aria-hidden="true">💵</span>
+                        <span>Dinheiro (precisa de troco?)</span>
+                    </label>
+                </fieldset>
 
                 <div style="margin-top: 15px; padding-top: 12px; border-top: 1px dashed #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
                     <span style="font-size: 15px; color: #4a5568; font-weight: 500;">Total a pagar:</span>
@@ -674,7 +732,7 @@
     </div>
      <!-- Vincle o seu novo arquivo externo aqui de forma limpa -->
     <script src="ordenar-itens.js"></script>
-    <script src="carrinho.js?v=11"></script>
+    <script src="carrinho.js?v=14"></script>
     <script src="chat-widget.js"></script>
 </body>
 </html>

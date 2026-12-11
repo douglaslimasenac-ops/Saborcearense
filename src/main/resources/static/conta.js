@@ -5,7 +5,7 @@ const areaAcesso = document.getElementById("acesso");
 const areaCliente = document.getElementById("area-cliente");
 const areaConfirmacao = document.getElementById("confirmacao");
 let perfilAtual = null;
-let catalogo = [];
+let catalogoProdutosConta = null;
 let enderecosSalvos = [];
 let enderecoEditando = null;
 let timerPedidos = null;
@@ -61,15 +61,41 @@ function validarSenhas(dados) {
     }
 }
 
+function iniciarMenuCliente() {
+    const menu = document.getElementById("menu-cliente");
+    const botao = document.getElementById("botao-menu-cliente");
+    function definirAberto(aberto) {
+        menu.classList.toggle("menu-aberto", aberto);
+        botao.setAttribute("aria-expanded", String(aberto));
+        botao.setAttribute("aria-label", aberto ? "Fechar menu" : "Abrir menu");
+    }
+    botao.addEventListener("click", () => definirAberto(botao.getAttribute("aria-expanded") !== "true"));
+    linksCliente.forEach(link => link.addEventListener("click", () => definirAberto(false)));
+    document.getElementById("sair").addEventListener("click", () => definirAberto(false));
+    window.addEventListener("hashchange", () => definirAberto(false));
+    menu.addEventListener("keydown", evento => {
+        if (evento.key === "Escape" && botao.getAttribute("aria-expanded") === "true") {
+            definirAberto(false);
+            botao.focus();
+        }
+    });
+}
+iniciarMenuCliente();
+
 function avisar(texto) {
     mensagem.textContent = texto;
     mensagem.hidden = false;
 }
 
 function atualizarResumoPerfil() {
-    const nome = (perfilAtual.nome || "").trim().split(/\s+/)[0];
-    document.getElementById("saudacao-cliente").textContent = nome ? `Olá, ${nome}!` : "Olá! Que bom ter você aqui.";
-    document.getElementById("perfil-inicial").textContent = nome ? Array.from(nome)[0].toLocaleUpperCase("pt-BR") : "☺";
+    const nome = (perfilAtual.nome || "").trim();
+    const partes = nome ? nome.split(/\s+/) : [];
+    const iniciais = partes.length > 1 ? [partes[0], partes[partes.length - 1]] : partes;
+    document.getElementById("saudacao-cliente").textContent = nome || "Olá! Que bom ter você aqui.";
+    document.getElementById("perfil-inicial").textContent = iniciais.map(parte => Array.from(parte)[0]).join("").toLocaleUpperCase("pt-BR") || "☺";
+    const telefone = document.getElementById("telefone-cliente");
+    telefone.textContent = perfilAtual.telefone || "";
+    telefone.hidden = !perfilAtual.telefone;
     document.getElementById("resumo-perfil").textContent = perfilAtual.nome && perfilAtual.telefone && enderecosSalvos.length
         ? "Dados de contato e entrega"
         : "Complete seus dados para agilizar os pedidos";
@@ -216,14 +242,20 @@ async function carregarEnderecos() {
     if (!enderecosSalvos.length) criarTexto(lista, "p", "Você ainda não salvou endereços.");
     enderecosSalvos.forEach(endereco => {
         const item = document.createElement("div");
-        item.className = "item";
-        criarTexto(item, "strong", `${endereco.apelido}${endereco.principal ? " · Principal" : ""}`);
-        criarTexto(item, "p", `${endereco.endereco} — ${endereco.bairro}${endereco.referencia ? ` · ${endereco.referencia}` : ""}`);
-        const editar = criarTexto(item, "button", "Editar");
+        item.className = "endereco-salvo endereco-linha";
+        const detalhes = document.createElement("div");
+        detalhes.className = "endereco-detalhes";
+        criarTexto(detalhes, "strong", `${endereco.apelido}${endereco.principal ? " (Principal)" : ""}`);
+        criarTexto(detalhes, "p", `${endereco.endereco} — ${endereco.bairro}${endereco.referencia ? ` · ${endereco.referencia}` : ""}`);
+        item.appendChild(detalhes);
+        const acoes = document.createElement("div");
+        acoes.className = "endereco-acoes";
+        item.appendChild(acoes);
+        const editar = criarTexto(acoes, "button", "Editar");
         editar.type = "button";
         editar.addEventListener("click", () => editarEndereco(endereco));
         if (!endereco.principal) {
-            const principal = criarTexto(item, "button", "Usar como principal");
+            const principal = criarTexto(acoes, "button", "Usar como principal");
             principal.type = "button";
             principal.addEventListener("click", async () => {
                 principal.disabled = true;
@@ -235,7 +267,8 @@ async function carregarEnderecos() {
                 finally { principal.disabled = false; }
             });
         }
-        const excluir = criarTexto(item, "button", "Excluir");
+        const excluir = criarTexto(acoes, "button", "Excluir");
+        excluir.className = "excluir-endereco";
         excluir.type = "button";
         excluir.addEventListener("click", async () => {
             if (!confirm(`Excluir o endereço "${endereco.apelido}"?`)) return;
@@ -259,6 +292,8 @@ async function sair(voltarAoCardapio = false) {
         geracaoConta++;
         pararAtualizacaoPedidos();
         perfilAtual = null;
+        catalogoProdutosConta = null;
+        document.getElementById("busca-favoritos").value = "";
         areaCliente.hidden = true;
         document.body.classList.remove("cliente-autenticado");
         areaAcesso.hidden = false;
@@ -276,6 +311,7 @@ async function sair(voltarAoCardapio = false) {
 }
 document.getElementById("sair").addEventListener("click", () => sair());
 document.getElementById("limpar-sessao").addEventListener("click", () => sair(true));
+document.getElementById("busca-favoritos").addEventListener("input", filtrarCatalogoFavoritos);
 
 function criarTexto(elemento, tag, texto) {
     const filho = document.createElement(tag);
@@ -284,49 +320,74 @@ function criarTexto(elemento, tag, texto) {
     return filho;
 }
 
-function mostrarProdutos(id, produtos, permitirFavoritar) {
+function mostrarProdutos(id, produtos) {
     const lista = document.getElementById(id);
     lista.replaceChildren();
     if (!produtos.length) {
-        criarTexto(lista, "p", "Nenhum prato para mostrar.");
+        criarTexto(lista, "p", id === "favoritos" ? "Você ainda não salvou favoritos." : "Nenhum prato encontrado.");
         return;
     }
     produtos.forEach(produto => {
         const item = document.createElement("div");
-        item.className = "item";
-        criarTexto(item, "strong", produto.nome);
-        criarTexto(item, "span", ` — R$ ${Number(produto.preco).toFixed(2).replace(".", ",")}`);
-        const link = criarTexto(item, "a", "Ver no cardápio");
+        item.className = "produto-favorito";
+        const info = document.createElement("div");
+        info.className = "produto-favorito-info";
+        criarTexto(info, "strong", produto.nome);
+        criarTexto(info, "span", `R$ ${Number(produto.preco).toFixed(2).replace(".", ",")}${produto.disponivel ? "" : " · Indisponível no momento"}`);
+        item.appendChild(info);
+        const acoes = document.createElement("div");
+        acoes.className = "produto-favorito-acoes";
+        item.appendChild(acoes);
+        const link = criarTexto(acoes, "a", "Ver no cardápio");
         link.className = "link-produto";
         link.href = `index.html?produto=${encodeURIComponent(produto.id)}`;
-        if (permitirFavoritar) {
-            const favorito = perfilAtual.favoritos.includes(produto.id);
-            const botao = criarTexto(item, "button", favorito ? "Remover favorito" : "Favoritar");
-            botao.type = "button";
-            botao.addEventListener("click", async () => {
-                botao.disabled = true;
-                try {
-                    perfilAtual = await api(`/api/conta/favoritos/${produto.id}`, { method: favorito ? "DELETE" : "PUT" });
-                    atualizarResumoPerfil();
-                    await carregarProdutos();
-                } catch (erro) {
-                    console.error("Não foi possível atualizar o favorito:", erro);
-                    avisar(erro.message);
-                } finally {
-                    botao.disabled = false;
-                }
-            });
-        }
+        const favorito = perfilAtual.favoritos.includes(produto.id);
+        const botao = criarTexto(acoes, "button", favorito ? "Remover favorito" : "Favoritar");
+        botao.type = "button";
+        botao.setAttribute("aria-label", `${favorito ? "Remover dos favoritos" : "Favoritar"} ${produto.nome}`);
+        botao.addEventListener("click", async () => {
+            const geracao = geracaoConta;
+            botao.disabled = true;
+            try {
+                const perfil = await api(`/api/conta/favoritos/${produto.id}`, { method: favorito ? "DELETE" : "PUT" });
+                if (geracao !== geracaoConta) return;
+                perfilAtual = perfil;
+                atualizarResumoPerfil();
+                await carregarProdutos();
+            } catch (erro) {
+                if (geracao !== geracaoConta) return;
+                console.error("Não foi possível atualizar o favorito:", erro);
+                avisar(erro.message);
+            } finally {
+                botao.disabled = false;
+            }
+        });
         lista.appendChild(item);
     });
 }
 
+function filtrarCatalogoFavoritos() {
+    const lista = document.getElementById("catalogo");
+    const termo = document.getElementById("busca-favoritos").value.trim()
+        .normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    if (!termo || catalogoProdutosConta === null) {
+        lista.replaceChildren();
+        criarTexto(lista, "p", termo ? "Carregando pratos..." : "Digite o nome de um prato para buscar.");
+        return;
+    }
+    const encontrados = catalogoProdutosConta.filter(produto =>
+        produto.nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().includes(termo));
+    mostrarProdutos("catalogo", encontrados);
+}
+
 async function carregarProdutos() {
-    const [produtos, sugestoes] = await Promise.all([api("/api/cardapio"), api("/api/conta/sugestoes")]);
-    catalogo = produtos;
-    mostrarProdutos("favoritos", produtos.filter(p => perfilAtual.favoritos.includes(p.id)), true);
-    mostrarProdutos("sugestoes", sugestoes, true);
-    mostrarProdutos("catalogo", produtos.filter(p => p.disponivel), true);
+    const geracao = geracaoConta;
+    const produtos = await api("/api/cardapio");
+    if (geracao !== geracaoConta) return;
+    if (!Array.isArray(produtos)) throw new Error("Não foi possível ler os pratos do cardápio.");
+    catalogoProdutosConta = produtos;
+    mostrarProdutos("favoritos", produtos.filter(p => perfilAtual.favoritos.includes(p.id)));
+    filtrarCatalogoFavoritos();
 }
 
 async function repetirPedido(pedido) {
@@ -380,6 +441,96 @@ function statusPedido(pedido) {
     return descricoes[pedido.status] || `Status: ${pedido.status}`;
 }
 
+function dataPedido(valor) {
+    const data = new Date(valor);
+    if (Number.isNaN(data.getTime())) {
+        console.error("Data inválida no pedido:", valor);
+        return "Data indisponível";
+    }
+    const hoje = new Date();
+    const dia = data.toDateString() === hoje.toDateString()
+        ? "Hoje"
+        : data.toLocaleDateString("pt-BR");
+    return `${dia}, ${data.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`;
+}
+
+function criarLinhaTempoPedido(pedido) {
+    const etapas = [
+        ["RECEBIDO", "Recebido"],
+        ["PREPARO", "Preparo"],
+        ["ENTREGA", pedido.retirada ? "Pronto para retirada" : "A caminho"],
+        ["ENTREGUE", pedido.retirada ? "Retirado" : "Entregue"]
+    ];
+    const indiceAtual = etapas.findIndex(([status]) => status === pedido.status);
+    const linha = document.createElement("ol");
+    linha.className = "linha-tempo-cliente";
+    linha.setAttribute("aria-label", `Etapas do pedido ${pedido.numeroPedido}`);
+    etapas.forEach(([, legenda], indice) => {
+        const etapa = document.createElement("li");
+        etapa.className = `etapa-cliente${indiceAtual >= 0 && indice < indiceAtual ? " concluida" : indice === indiceAtual ? " atual" : ""}`;
+        if (indice === indiceAtual) etapa.setAttribute("aria-current", "step");
+        const numero = criarTexto(etapa, "span", String(indice + 1));
+        numero.className = "etapa-cliente-numero";
+        criarTexto(etapa, "span", legenda);
+        linha.appendChild(etapa);
+    });
+    const progresso = document.createElement("div");
+    progresso.className = "progresso-cliente";
+    progresso.setAttribute("aria-hidden", "true");
+    const barra = document.createElement("span");
+    barra.style.width = `${Math.max(0, indiceAtual + 1) * 25}%`;
+    progresso.appendChild(barra);
+    return [linha, progresso];
+}
+
+function criarCartaoPedido(pedido, mostrarLinhaTempo = false) {
+    const item = document.createElement("div");
+    item.className = "pedido-historico";
+    const cabecalho = document.createElement("div");
+    cabecalho.className = "pedido-cabecalho";
+    criarTexto(cabecalho, "strong", `#${pedido.numeroPedido} · ${dataPedido(pedido.dataCriacao)}`);
+    const estado = pedido.status === "ENTREGUE" ? "Entregue" : pedido.status === "CANCELADO" ? "Cancelado" : statusPedido(pedido);
+    const etiqueta = criarTexto(cabecalho, "span", estado);
+    etiqueta.className = `pedido-status${pedido.status === "ENTREGUE" ? " finalizado" : pedido.status === "CANCELADO" ? " cancelado" : ""}`;
+    item.appendChild(cabecalho);
+    try {
+        const itens = JSON.parse(pedido.itens);
+        if (!Array.isArray(itens)) throw new Error("Itens inválidos");
+        const listaItens = criarTexto(item, "p", itens.length
+            ? itens.map(produto => `${produto.quantidade}x ${produto.nome}`).join(", ")
+            : "Este pedido não possui itens.");
+        listaItens.className = "pedido-itens";
+    } catch (erro) {
+        console.error("Não foi possível mostrar os itens do pedido:", erro);
+        const erroItens = criarTexto(item, "p", "Não foi possível mostrar os itens deste pedido.");
+        erroItens.className = "pedido-itens";
+    }
+    if (mostrarLinhaTempo) {
+        criarLinhaTempoPedido(pedido).forEach(elemento => item.appendChild(elemento));
+    }
+    const rodape = document.createElement("div");
+    rodape.className = "pedido-rodape";
+    criarTexto(rodape, "strong", `Total: R$ ${Number(pedido.valorTotal).toFixed(2).replace(".", ",")}`);
+    const acoes = document.createElement("div");
+    acoes.className = "pedido-acoes";
+    if (!mostrarLinhaTempo) {
+        const acompanhar = criarTexto(acoes, "a", "Acompanhar pedido");
+        acompanhar.className = "link-produto";
+        acompanhar.href = `acompanhar.html?numero=${encodeURIComponent(pedido.numeroPedido)}`;
+    }
+    const botao = criarTexto(acoes, "button", "Pedir novamente");
+    botao.type = "button";
+    botao.addEventListener("click", async () => {
+        botao.disabled = true;
+        try { await repetirPedido(pedido); }
+        catch (erro) { console.error("Não foi possível repetir o pedido:", erro); avisar(erro.message); }
+        finally { botao.disabled = false; }
+    });
+    rodape.appendChild(acoes);
+    item.appendChild(rodape);
+    return item;
+}
+
 async function carregarPedidos(geracao) {
     const pedidos = await api("/api/conta/pedidos", { cache: "no-store" });
     if (geracao !== geracaoPedidos) return;
@@ -393,49 +544,12 @@ async function carregarPedidos(geracao) {
     ultimaListaPedidos = assinatura;
     const listaAtivos = document.getElementById("pedidos-ativos");
     listaAtivos.replaceChildren();
-    ativos.forEach(pedido => {
-        const item = document.createElement("div");
-        item.className = "pedido-ativo";
-        const descricao = document.createElement("div");
-        criarTexto(descricao, "strong", `Pedido #${pedido.numeroPedido}`);
-        criarTexto(descricao, "span", statusPedido(pedido));
-        item.appendChild(descricao);
-        const link = criarTexto(item, "a", "Ver detalhes");
-        link.href = `acompanhar.html?numero=${encodeURIComponent(pedido.numeroPedido)}`;
-        listaAtivos.appendChild(item);
-    });
+    ativos.forEach(pedido => listaAtivos.appendChild(criarCartaoPedido(pedido, true)));
     document.getElementById("total-pedidos").textContent = `${pedidos.length} ${pedidos.length === 1 ? "pedido" : "pedidos"}`;
     const lista = document.getElementById("pedidos");
     lista.replaceChildren();
     if (!pedidos.length) criarTexto(lista, "p", "Você ainda não fez pedidos com esta conta.");
-    pedidos.forEach(pedido => {
-        const item = document.createElement("div");
-        item.className = "item";
-        criarTexto(item, "strong", `Pedido #${pedido.numeroPedido} — ${pedido.status}`);
-        criarTexto(item, "p", `${new Date(pedido.dataCriacao).toLocaleString("pt-BR")} — R$ ${Number(pedido.valorTotal).toFixed(2).replace(".", ",")}`);
-        const acompanhar = criarTexto(item, "a", "Acompanhar pedido");
-        acompanhar.className = "link-produto";
-        acompanhar.href = `acompanhar.html?numero=${encodeURIComponent(pedido.numeroPedido)}`;
-        try {
-            const itens = JSON.parse(pedido.itens);
-            if (!Array.isArray(itens)) throw new Error("Itens inválidos");
-            const listaItens = document.createElement("ul");
-            itens.forEach(produto => criarTexto(listaItens, "li", `${produto.quantidade}x ${produto.nome}`));
-            item.appendChild(listaItens);
-        } catch (erro) {
-            console.error("Não foi possível mostrar os itens do pedido:", erro);
-            criarTexto(item, "p", "Não foi possível mostrar os itens deste pedido.");
-        }
-        const botao = criarTexto(item, "button", "Repetir pedido");
-        botao.type = "button";
-        botao.addEventListener("click", async () => {
-            botao.disabled = true;
-            try { await repetirPedido(pedido); }
-            catch (erro) { console.error("Não foi possível repetir o pedido:", erro); avisar(erro.message); }
-            finally { botao.disabled = false; }
-        });
-        lista.appendChild(item);
-    });
+    pedidos.forEach(pedido => lista.appendChild(criarCartaoPedido(pedido)));
 }
 
 function iniciarAtualizacaoPedidos() {
@@ -451,6 +565,8 @@ function iniciarAtualizacaoPedidos() {
                 geracaoConta++;
                 pararAtualizacaoPedidos();
                 perfilAtual = null;
+                catalogoProdutosConta = null;
+                document.getElementById("busca-favoritos").value = "";
                 areaCliente.hidden = true;
                 document.body.classList.remove("cliente-autenticado");
                 areaAcesso.hidden = false;

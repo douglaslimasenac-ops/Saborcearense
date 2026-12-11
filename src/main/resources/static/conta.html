@@ -57,6 +57,8 @@
         #area-cliente { display: flex; min-height: 100vh; }
         .cliente-menu { position: sticky; top: 0; display: flex; width: 280px; height: 100vh; flex: 0 0 280px; flex-direction: column; padding: 32px 18px; background: linear-gradient(180deg, #29231d, #171411); box-shadow: 8px 0 24px rgba(43, 30, 17, .12); }
         .cliente-marca { display: block; margin: 0 0 35px; color: #d99024; font-size: 1.4rem; font-weight: 900; text-align: center; text-decoration: none; }
+        .cliente-menu-conteudo { display: flex; flex: 1; flex-direction: column; }
+        #area-cliente #botao-menu-cliente { display: none; }
         .cliente-navegacao { display: grid; gap: 8px; }
         .cliente-nav-link { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border: 1px solid transparent; border-radius: 12px; color: #e3d8c8; font-size: .95rem; font-weight: 600; text-decoration: none; }
         .cliente-nav-link:hover { border-color: rgba(217, 144, 36, .25); background: rgba(217, 144, 36, .1); }
@@ -69,13 +71,10 @@
         .perfil-identidade { min-width: 0; }
         .perfil-identidade h1 { margin: 0; color: #30271f; font-size: 1.35rem; letter-spacing: -.03em; overflow-wrap: anywhere; }
         .perfil-identidade p { margin: 5px 0 0; color: #817365; font-size: .86rem; overflow-wrap: anywhere; }
+        .perfil-editar { margin-left: auto; padding: 9px 12px; border: 1px solid #e4d7c6; border-radius: 9px; color: #574a3d; font-size: .82rem; font-weight: 700; text-align: center; text-decoration: none; }
         .pedidos-ativos { margin-top: 24px; }
         #area-cliente .pedidos-ativos h2 { margin: 0 0 12px; font-size: 1.05rem; }
         .pedidos-ativos-aviso { color: #776a5d; font-size: .85rem; line-height: 1.4; }
-        .pedido-ativo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; padding: 20px; border: 1px solid #eadbc5; border-left: 6px solid #d99024; border-radius: 16px; background: #fff; box-shadow: 0 7px 20px rgba(79, 52, 23, .06); }
-        .pedido-ativo strong, .pedido-ativo span { display: block; }
-        .pedido-ativo span { margin-top: 4px; color: #805516; font-size: .85rem; }
-        .pedido-ativo a { flex-shrink: 0; color: #99540e; font-size: .82rem; font-weight: 700; }
         .conta-opcao { overflow: hidden; margin-top: 24px; border: 1px solid #f0e5d6; border-radius: 16px; background: #fff; }
         .conta-cabecalho { display: flex; align-items: center; gap: 14px; padding: 18px 20px; }
         .conta-icone { display: grid; width: 38px; height: 38px; flex: 0 0 38px; place-items: center; color: #a45d15; }
@@ -88,9 +87,51 @@
         .conta-conteudo > p { color: #776a5d; }
         #area-cliente button { margin: 12px 8px 0 0; padding: 10px 14px; }
         #area-cliente .item { padding: 14px 0; border-top: 1px solid #f0e9df; }
+        #pedidos, #pedidos-ativos, #lista-enderecos { display: grid; gap: 12px; }
+        #area-cliente .pedido-historico, #area-cliente .endereco-salvo {
+            padding: 16px;
+            border: 1px solid #e9dfd1;
+            border-radius: 12px;
+            background: #fffdfa;
+            box-shadow: 0 3px 9px rgba(67, 45, 24, .04);
+        }
+        .pedido-cabecalho, .pedido-rodape, .endereco-linha { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .pedido-cabecalho strong { color: #30271f; }
+        .pedido-status { flex-shrink: 0; padding: 3px 9px; border-radius: 999px; background: #f7ead5; color: #79500f; font-size: .72rem; font-weight: 700; }
+        .pedido-status.finalizado { background: #e2f4e9; color: #276344; }
+        .pedido-status.cancelado { background: #fbe8e5; color: #a13830; }
+        .pedido-itens { margin: 8px 0 14px; color: #776a5d; font-size: .85rem; }
+        .linha-tempo-cliente { display: flex; justify-content: space-between; gap: 4px; position: relative; margin: 22px 0; padding: 0; list-style: none; }
+        .linha-tempo-cliente::before { content: ""; position: absolute; top: 16px; left: 10%; right: 10%; height: 3px; background: #e7e0d7; }
+        .etapa-cliente { position: relative; z-index: 1; display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: center; gap: 8px; color: #8a8074; font-size: .72rem; font-weight: 700; line-height: 1.2; text-align: center; }
+        .etapa-cliente-numero { display: grid; width: 34px; height: 34px; place-items: center; border: 3px solid #fffdfa; border-radius: 50%; background: #e7e0d7; color: #776a5d; transition: background-color .3s; }
+        .etapa-cliente.concluida { color: #237a4b; }
+        .etapa-cliente.concluida .etapa-cliente-numero { background: #237a4b; color: #fff; }
+        .etapa-cliente.atual { color: #99540e; }
+        .etapa-cliente.atual .etapa-cliente-numero { background: #d99024; color: #fff; box-shadow: 0 0 0 3px rgba(217,144,36,.2); }
+        .progresso-cliente { height: 7px; margin: 0 0 16px; overflow: hidden; border-radius: 999px; background: #f0e5d6; }
+        .progresso-cliente span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #d99024, #237a4b); transition: width .4s ease; }
+        .pedido-rodape strong { color: #30271f; }
+        .pedido-acoes, .endereco-acoes { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+        #area-cliente .pedido-acoes button, #area-cliente .endereco-acoes button { margin: 0; }
+        .pedido-acoes .link-produto { margin: 0; font-size: .8rem; }
+        #area-cliente .endereco-acoes button { padding: 8px 10px; border: 1px solid #e4d7c6; background: #fff; color: #704b27; font-size: .8rem; }
+        #area-cliente .endereco-acoes button:hover { background: #fff5e6; }
+        #area-cliente .endereco-acoes .excluir-endereco { color: #a13830; }
+        .endereco-detalhes { min-width: 0; }
+        .endereco-detalhes p { margin: 3px 0 0; color: #776a5d; font-size: .85rem; }
         .link-produto { display: inline-block; margin: 12px 12px 0 0; color: #99540e; font-weight: 700; }
-        .escolher-favoritos { margin-top: 14px; padding-top: 14px; border-top: 1px solid #f0e9df; }
-        .escolher-favoritos > summary { color: #99540e; font-weight: 700; cursor: pointer; }
+        .busca-favoritos { margin-bottom: 22px; padding: 16px; border: 1px solid #efe1cf; border-radius: 12px; background: #fffaf3; }
+        .busca-favoritos label { margin-top: 0; }
+        .busca-favoritos input { background: #fff; }
+        .favoritos-titulo { margin: 20px 0 10px; color: #493c30; font-size: .95rem; }
+        #favoritos, #catalogo { display: grid; gap: 10px; }
+        .produto-favorito { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 14px; border: 1px solid #e9dfd1; border-radius: 12px; background: #fffdfa; }
+        .produto-favorito-info { min-width: 0; flex: 1 1 160px; }
+        .produto-favorito-info strong, .produto-favorito-info span { display: block; }
+        .produto-favorito-info span { margin-top: 3px; color: #776a5d; font-size: .82rem; }
+        .produto-favorito-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+        .produto-favorito-acoes .link-produto, #area-cliente .produto-favorito-acoes button { margin: 0; }
         #area-cliente #sair { margin: 12px 0 0; padding: 10px 0; background: transparent; color: #e3d8c8; }
         #area-cliente #sair:hover { color: #e8ad4c; text-decoration: underline; }
         @media (max-width: 700px) {
@@ -103,15 +144,24 @@
             .beneficios { display: none; }
             .painel { padding: 28px; }
             .painel h2 { font-size: 1.55rem; }
+            .cliente-autenticado .aviso { position: static; width: auto; margin: 12px; }
             #area-cliente { flex-direction: column; }
             .cliente-menu { position: relative; width: 100%; height: auto; flex-basis: auto; padding: 18px 14px; }
-            .cliente-marca { margin-bottom: 16px; }
-            .cliente-navegacao { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+            .cliente-menu-cabecalho { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+            .cliente-marca { margin: 0; text-align: left; }
+            #area-cliente #botao-menu-cliente { display: grid; width: 44px; height: 44px; margin: 0; padding: 9px; place-items: center; border: 1px solid rgba(232,173,76,.4); border-radius: 10px; background: rgba(255,255,255,.04); color: #f3d09a; cursor: pointer; }
+            #botao-menu-cliente svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+            .cliente-menu:not(.menu-aberto) .cliente-menu-conteudo { display: none; }
+            .cliente-menu-conteudo { padding-top: 16px; }
+            .cliente-navegacao { grid-template-columns: 1fr; gap: 6px; }
             .cliente-nav-link { min-width: 0; padding: 11px 12px; font-size: .85rem; }
             .cliente-menu-cardapio { margin-top: 12px; padding-top: 12px; }
             .cliente-painel { padding: 24px 16px 40px; }
             .perfil-cliente { padding: 20px; }
             .perfil-avatar { width: 56px; height: 56px; flex-basis: 56px; font-size: 1.4rem; }
+            .perfil-cliente { flex-wrap: wrap; }
+            .perfil-editar { margin-left: 74px; }
+            .pedido-rodape, .endereco-linha { align-items: flex-start; flex-direction: column; }
             .conta-cabecalho { padding: 16px; }
             .conta-conteudo { padding: 0 16px 16px; }
         }
@@ -214,19 +264,25 @@
     </section>
 
     <div id="area-cliente" hidden>
-        <aside class="cliente-menu" aria-label="Menu da conta">
-            <a class="cliente-marca" href="index.html">Sabor Cearense</a>
+        <aside id="menu-cliente" class="cliente-menu" aria-label="Menu da conta">
+            <div class="cliente-menu-cabecalho">
+                <a class="cliente-marca" href="index.html">Sabor Cearense</a>
+                <button type="button" id="botao-menu-cliente" aria-label="Abrir menu" aria-expanded="false" aria-controls="cliente-menu-conteudo">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+                </button>
+            </div>
+            <div class="cliente-menu-conteudo" id="cliente-menu-conteudo">
             <nav class="cliente-navegacao" aria-label="Navegação da conta">
                 <a class="cliente-nav-link" href="#secao-dados" data-secao-cliente="secao-dados">👤 Meus dados</a>
                 <a class="cliente-nav-link" href="#secao-enderecos" data-secao-cliente="secao-enderecos">📍 Endereços</a>
                 <a class="cliente-nav-link ativo" href="#painel-pedidos" data-secao-cliente="painel-pedidos" aria-current="location">🛵 Em andamento</a>
                 <a class="cliente-nav-link" href="#secao-pedidos" data-secao-cliente="secao-pedidos">◷ Histórico</a>
                 <a class="cliente-nav-link" href="#secao-favoritos" data-secao-cliente="secao-favoritos">♡ Favoritos</a>
-                <a class="cliente-nav-link" href="#secao-sugestoes" data-secao-cliente="secao-sugestoes">✧ Sugestões</a>
             </nav>
             <div class="cliente-menu-cardapio">
                 <a class="cliente-nav-link" href="index.html">🍽️ Ir para o cardápio</a>
                 <button type="button" id="sair">Sair da conta</button>
+            </div>
             </div>
         </aside>
         <div class="cliente-painel">
@@ -235,7 +291,9 @@
             <div class="perfil-identidade">
                 <h1 id="saudacao-cliente">Olá!</h1>
                 <p id="email-cliente"></p>
+                <p id="telefone-cliente" hidden></p>
             </div>
+            <a class="perfil-editar" href="#secao-dados">Editar perfil</a>
         </div>
         <section id="painel-pedidos" class="pedidos-ativos" data-painel-cliente aria-labelledby="titulo-pedidos-ativos">
             <h2 id="titulo-pedidos-ativos">Pedidos em andamento</h2>
@@ -243,19 +301,20 @@
             <div id="pedidos-ativos"></div>
         </section>
             <section id="secao-pedidos" class="conta-opcao" data-painel-cliente hidden>
-                <header class="conta-cabecalho"><span class="conta-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h14v16l-3-1.5L12 20l-4-1.5L5 20zM8 8h8M8 12h8"/></svg></span><span class="conta-opcao-texto"><h2>Histórico de pedidos</h2><small id="total-pedidos">Carregando pedidos...</small></span></header>
+                <header class="conta-cabecalho"><span class="conta-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h14v16l-3-1.5L12 20l-4-1.5L5 20zM8 8h8M8 12h8"/></svg></span><span class="conta-opcao-texto"><h2>Meus pedidos</h2><small id="total-pedidos">Carregando pedidos...</small></span></header>
                 <div class="conta-conteudo"><p>Pedidos feitos enquanto você estiver conectado aparecem aqui.</p><div id="pedidos"></div></div>
             </section>
             <section id="secao-favoritos" class="conta-opcao" data-painel-cliente hidden>
                 <header class="conta-cabecalho"><span class="conta-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20.8 5.8a5 5 0 0 0-7.1 0L12 7.5l-1.7-1.7a5 5 0 0 0-7.1 7.1L12 21l8.8-8.1a5 5 0 0 0 0-7.1z"/></svg></span><span class="conta-opcao-texto"><h2>Favoritos</h2><small id="total-favoritos">Carregando favoritos...</small></span></header>
                 <div class="conta-conteudo">
+                    <div class="busca-favoritos">
+                        <label for="busca-favoritos">Buscar pratos para favoritar</label>
+                        <input id="busca-favoritos" type="search" placeholder="Digite o nome do prato" autocomplete="off">
+                        <div id="catalogo" aria-live="polite"></div>
+                    </div>
+                    <h3 class="favoritos-titulo">Seus favoritos</h3>
                     <div id="favoritos"></div>
-                    <details class="escolher-favoritos"><summary>Escolher favoritos</summary><div id="catalogo"></div></details>
                 </div>
-            </section>
-            <section id="secao-sugestoes" class="conta-opcao" data-painel-cliente hidden>
-                <header class="conta-cabecalho"><span class="conta-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 2 6 6 3-6 2-2 7-2-7-6-2 6-3z"/></svg></span><span class="conta-opcao-texto"><h2>Sugestões para você</h2><small>Ideias a partir dos seus favoritos</small></span></header>
-                <div class="conta-conteudo"><p>Baseadas nas categorias dos seus favoritos.</p><div id="sugestoes"></div></div>
             </section>
             <section id="secao-dados" class="conta-opcao" data-painel-cliente hidden>
                 <header class="conta-cabecalho"><span class="conta-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></svg></span><span class="conta-opcao-texto"><h2>Meus dados</h2><small id="resumo-perfil">Dados de contato e entrega</small></span></header>
@@ -268,7 +327,7 @@
                 </div>
             </section>
             <section id="secao-enderecos" class="conta-opcao" data-painel-cliente hidden>
-                <header class="conta-cabecalho"><span class="conta-icone" aria-hidden="true">📍</span><span class="conta-opcao-texto"><h2>Endereços de entrega</h2><small>Escolha um endereço principal para seus pedidos.</small></span></header>
+                <header class="conta-cabecalho"><span class="conta-icone" aria-hidden="true">📍</span><span class="conta-opcao-texto"><h2>Endereços salvos</h2><small>Escolha um endereço principal para seus pedidos.</small></span></header>
                 <div class="conta-conteudo">
                     <div id="lista-enderecos"></div>
                     <button id="novo-endereco" type="button">Adicionar endereço</button>
@@ -286,6 +345,6 @@
         </div>
     </div>
 </main>
-<script src="conta.js?v=7"></script>
+<script src="conta.js?v=14"></script>
 </body>
 </html>

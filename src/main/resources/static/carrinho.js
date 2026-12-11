@@ -37,7 +37,6 @@ document.addEventListener("DOMContentLoaded", () => {
     if (modoPedidoAdmin) {
         document.getElementById("aviso-pedido-admin").hidden = false;
         document.getElementById("voltar-cardapio").href = "index.html?admin=1";
-        document.getElementById("aviso-conta-cliente").hidden = true;
     }
     // 🌵 Limpeza de segurança preventiva para evitar dados antigos e corrompidos de testes passados
     if (!localStorage.getItem("SaborCearense_v2_Acomp")) {
@@ -80,11 +79,13 @@ document.addEventListener("DOMContentLoaded", () => {
 async function carregarDadosConta(bairrosCarregados) {
     try {
         const resposta = await fetch(`${URL_API_BACKEND}/api/conta/perfil`, { cache: "no-store" });
-        if (resposta.status === 401) return;
+        if (resposta.status === 401) {
+            document.getElementById("aviso-conta-cliente").hidden = false;
+            return;
+        }
         if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
         const perfilCliente = await resposta.json();
         contaClienteAtiva = true;
-        document.getElementById("aviso-conta-cliente").textContent = `Pedido vinculado à conta ${perfilCliente.email}.`;
         for (const [id, campo] of [["nome", "nome"], ["telefone", "telefone"]]) {
             const entrada = document.getElementById(id);
             if (!entrada.value && perfilCliente[campo]) entrada.value = perfilCliente[campo];
@@ -108,8 +109,9 @@ async function carregarDadosConta(bairrosCarregados) {
     } catch (erro) {
         falhaContaCliente = true;
         console.error("Não foi possível carregar os dados da conta:", erro);
-        document.getElementById("aviso-conta-cliente").textContent =
-            "Não foi possível verificar sua conta. Atualize a página antes de enviar o pedido.";
+        const aviso = document.getElementById("aviso-conta-cliente");
+        aviso.textContent = "Não foi possível verificar sua conta. Atualize a página antes de enviar o pedido.";
+        aviso.hidden = false;
     }
 }
 
@@ -429,13 +431,19 @@ function atualizarResumoFinanceiroTela() {
 function controlarExibicaoPagamento(opcao) {
     document.getElementById("container-pix-dinamico").style.display = opcao === "Pix" ? "block" : "none";
     document.getElementById("container-troco").hidden = opcao !== "Dinheiro";
+    document.getElementById("grupo-tipo-cartao").hidden = opcao !== "Cartão";
     atualizarCampoTroco();
 }
 
 let envioEmAndamento = false;
 
+function formaPagamentoSelecionada() {
+    const opcao = document.querySelector('input[name="forma-pagamento"]:checked').value;
+    return opcao === "Cartão" ? document.getElementById("tipo-cartao").value : opcao;
+}
+
 function atualizarCampoTroco() {
-    const ativo = document.getElementById("pagamento").value === "Dinheiro"
+    const ativo = formaPagamentoSelecionada() === "Dinheiro"
         && document.getElementById("precisa-troco").checked;
     document.getElementById("campos-troco").hidden = !ativo;
     document.getElementById("troco-para").required = ativo;
@@ -565,7 +573,7 @@ async function enviarPedidoInterno(e) {
     const enderecoRua = isRetirada ? "RETIRADA NO ESTABELECIMENTO" : document.getElementById("endereco").value;
     const ref = isRetirada ? "Não se aplica" : (document.getElementById("ponto-referencia").value || "Não informado");
     const observacao = document.getElementById("observacao").value.trim();
-    const pagamento = document.getElementById("pagamento").value;
+    const pagamento = formaPagamentoSelecionada();
 
     let trocoPara = null;
     if (pagamento === "Dinheiro" && document.getElementById("precisa-troco").checked) {
