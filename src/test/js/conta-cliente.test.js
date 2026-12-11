@@ -22,7 +22,8 @@ function paginaConta(fragmento, chamadas, busca = "") {
     let urlLimpa;
     const localizacao = { hash: fragmento, search: busca, pathname: "/conta.html" };
     const contexto = {
-        document: { getElementById: campo, querySelectorAll: () => [] },
+        document: { getElementById: campo, querySelectorAll: () => [], body: { classList: { remove() {} } } },
+        window: { addEventListener() {} },
         location: localizacao,
         history: { replaceState(_estado, _titulo, url) { urlLimpa = url; } },
         URLSearchParams, TextEncoder,
@@ -66,7 +67,7 @@ test("login e recuperação abrem em telas separadas", () => {
 test("controle de senha alterna visibilidade e estado acessível", () => {
     const codigo = ler("conta.js");
     const trecho = codigo.slice(codigo.indexOf('document.querySelectorAll("[data-mostrar-senha]")'),
-        codigo.indexOf("function validarSenhas("));
+        codigo.indexOf("const linksCliente ="));
     const campo = { type: "password" };
     const atributos = {};
     const botao = {
@@ -84,41 +85,92 @@ test("controle de senha alterna visibilidade e estado acessível", () => {
     assert.equal(atributos["aria-pressed"], "false");
 });
 
+test("menu da conta mostra apenas a seção escolhida e respeita navegação pelo endereço", () => {
+    const codigo = ler("conta.js");
+    const trecho = codigo.slice(codigo.indexOf("const linksCliente ="),
+        codigo.indexOf("function validarSenhas("));
+    const paineis = [{ id: "painel-pedidos" }, { id: "secao-dados" }, { id: "secao-favoritos" }];
+    const links = paineis.map(painel => ({
+        dataset: { secaoCliente: painel.id }, atributos: {},
+        addEventListener(_tipo, funcao) { this.clicar = funcao; },
+        classList: { toggle(_classe, ativa) { this.ativa = ativa; } },
+        setAttribute(nome, valor) { this.atributos[nome] = valor; },
+        removeAttribute(nome) { delete this.atributos[nome]; }
+    }));
+    let mudouHash;
+    const location = { hash: "" };
+    const contexto = { location, window: { addEventListener(_tipo, fn) { mudouHash = fn; } },
+        document: { querySelectorAll: seletor => seletor === "[data-secao-cliente]" ? links : paineis } };
+    vm.runInNewContext(trecho, contexto);
+    assert.deepEqual(paineis.map(painel => painel.hidden), [false, true, true]);
+    links[1].clicar();
+    assert.deepEqual(paineis.map(painel => painel.hidden), [true, false, true]);
+    assert.equal(links[1].atributos["aria-current"], "location");
+    location.hash = "#secao-favoritos";
+    mudouHash();
+    assert.deepEqual(paineis.map(painel => painel.hidden), [true, true, false]);
+});
+
 test("resumo da conta usa nome e favoritos reais e incentiva completar dados", () => {
     const codigo = ler("conta.js");
     const trecho = codigo.slice(codigo.indexOf("function atualizarResumoPerfil()"), codigo.indexOf("async function api("));
     const elementos = {};
     const contexto = {
-        perfilAtual: { nome: "Maria Silva", telefone: "", endereco: "", bairro: "", favoritos: [1, 2] },
+        perfilAtual: { nome: "Maria Silva", telefone: "", endereco: "", bairro: "", favoritos: [1, 2] }, enderecosSalvos: [],
         document: { getElementById: id => elementos[id] || (elementos[id] = {}) }
     };
     vm.runInNewContext(trecho, contexto);
     contexto.atualizarResumoPerfil();
     assert.equal(elementos["saudacao-cliente"].textContent, "Olá, Maria!");
-    assert.equal(elementos["total-favoritos"].textContent, 2);
+    assert.equal(elementos["perfil-inicial"].textContent, "M");
+    assert.equal(elementos["total-favoritos"].textContent, "2 pratos salvos");
     assert.match(elementos["resumo-perfil"].textContent, /Complete seus dados/);
     contexto.perfilAtual = { nome: "", favoritos: [], telefone: "", endereco: "", bairro: "" };
     contexto.atualizarResumoPerfil();
     assert.match(elementos["saudacao-cliente"].textContent, /^Olá!/);
-    assert.equal(elementos["total-favoritos"].textContent, 0);
+    assert.equal(elementos["perfil-inicial"].textContent, "☺");
+    assert.equal(elementos["total-favoritos"].textContent, "0 pratos salvos");
+    contexto.perfilAtual = { nome: "Ana", favoritos: [1], telefone: "123", endereco: "Rua A", bairro: "Centro" };
+    contexto.enderecosSalvos = [{ id: 1 }];
+    contexto.atualizarResumoPerfil();
+    assert.equal(elementos["total-favoritos"].textContent, "1 prato salvo");
+    assert.equal(elementos["resumo-perfil"].textContent, "Dados de contato e entrega");
+});
+
+test("favoritos e sugestões oferecem link para o produto no cardápio", () => {
+    const codigo = ler("conta.js");
+    const trecho = codigo.slice(codigo.indexOf("function criarTexto("), codigo.indexOf("async function carregarProdutos()"));
+    function elemento(tag) {
+        return { tag, filhos: [], appendChild(filho) { this.filhos.push(filho); }, replaceChildren() { this.filhos = []; } };
+    }
+    const lista = elemento("div");
+    const contexto = {
+        perfilAtual: { favoritos: [] },
+        document: { getElementById: () => lista, createElement: elemento }
+    };
+    vm.runInNewContext(trecho, contexto);
+    contexto.mostrarProdutos("sugestoes", [{ id: 12, nome: "Frango", preco: 25 }], false);
+    const link = lista.filhos[0].filhos.find(filho => filho.tag === "a");
+    assert.equal(link.href, "index.html?produto=12");
+    assert.equal(link.textContent, "Ver no cardápio");
 });
 
 test("cardápio mostra o primeiro nome somente para conta autenticada", async () => {
     const codigo = ler("index.js");
     const trecho = codigo.slice(codigo.indexOf("async function carregarPerfilNoCardapio()"),
         codigo.indexOf("const DIAS_SEMANA"));
-    const link = { textContent: "👤 Entrar ou criar conta" };
+    const link = { textContent: "👤 Minha conta", setAttribute() {} };
     let resposta = { status: 401 };
     const contexto = {
-        URL_BACKEND: "", document: { querySelector: () => link },
+        URL_BACKEND: "", document: { querySelector: () => link, getElementById: () => ({ hidden: true }) },
         fetch: async () => resposta, console
     };
     vm.runInNewContext(trecho, contexto);
     await contexto.carregarPerfilNoCardapio();
-    assert.equal(link.textContent, "👤 Entrar ou criar conta");
+    assert.equal(link.textContent, "👤 Minha conta");
     resposta = { status: 200, ok: true, json: async () => ({ nome: "Maria Silva" }) };
     await contexto.carregarPerfilNoCardapio();
-    assert.equal(link.textContent, "👤 Olá, Maria");
+    assert.equal(link.textContent, "👤 Conta · Maria");
     resposta = { status: 200, ok: true, json: async () => ({ nome: "" }) };
     await contexto.carregarPerfilNoCardapio();
     assert.equal(link.textContent, "👤 Minha conta");
@@ -170,6 +222,9 @@ test("checkout preenche e salva os dados da conta com a taxa atual do bairro", a
         "aviso-conta-cliente": {},
         "opcao-salvar-dados": { hidden: true },
         "salvar-dados-conta": { checked: true },
+        "grupo-endereco-salvo": { hidden: true }, "aviso-endereco-salvo": {},
+        "endereco-salvo": { value: "", options: [], replaceChildren(opcao) { this.options = [opcao]; },
+            add(opcao) { this.options.push(opcao); }, addEventListener() {} },
         nome: { value: "" }, telefone: { value: "" }, endereco: { value: "" },
         "ponto-referencia": { value: "" },
         "bairro-entrega": { value: "", options: [{ value: "Tijuca|6.00" }] }
@@ -177,12 +232,23 @@ test("checkout preenche e salva os dados da conta com a taxa atual do bairro", a
     const perfil = { email: "teste@example.test", nome: "Ana", telefone: "123", endereco: "Rua A",
         bairro: "Tijuca", referencia: "Perto da praça" };
     let gravacao;
+    const enderecosCriados = [];
     let taxa;
     const contexto = {
-        URL_API_BACKEND: "", perfilCliente: null, contaClienteAtiva: false, falhaContaCliente: false,
+        URL_API_BACKEND: "", perfilCliente: null, contaClienteAtiva: false, falhaContaCliente: false, enderecosCliente: [],
         document: { getElementById: id => campos[id] },
+        Option: function(texto, valor) { this.text = texto; this.value = valor; },
         atualizarTaxaEntrega(valor) { taxa = valor; },
-        fetch: async (_url, opcoes) => {
+        atualizarResumoFinanceiroTela() {},
+        fetch: async (url, opcoes = {}) => {
+            if (url.endsWith("/enderecos") && opcoes.method === "POST") {
+                const salvo = { id: 2, ...JSON.parse(opcoes.body) };
+                enderecosCriados.push(salvo);
+                return { ok: true, json: async () => salvo };
+            }
+            if (url.endsWith("/enderecos")) return { ok: true, json: async () => [
+                { id: 1, apelido: "Casa", principal: true, endereco: "Rua A", bairro: "Tijuca", referencia: "Perto da praça" }
+            ] };
             if (opcoes.method === "PUT") gravacao = JSON.parse(opcoes.body);
             return { ok: true, json: async () => perfil };
         },
@@ -194,16 +260,46 @@ test("checkout preenche e salva os dados da conta com a taxa atual do bairro", a
     assert.equal(campos.nome.value, "Ana");
     assert.equal(campos.endereco.value, "Rua A");
     assert.equal(taxa, "Tijuca|6.00");
+    assert.equal(campos["grupo-endereco-salvo"].hidden, false);
     await contexto.salvarDadosDaConta("Ana", "123", "Rua B", "Tijuca", "Padaria", false);
     assert.equal(gravacao.endereco, "Rua B");
     assert.equal(gravacao.referencia, "Padaria");
+    assert.equal(enderecosCriados.length, 1);
+    assert.equal(enderecosCriados[0].endereco, "Rua B");
+    await contexto.salvarDadosDaConta("Ana", "123", "Rua B", "Tijuca", "Padaria", false);
+    assert.equal(enderecosCriados.length, 1);
     await contexto.salvarDadosDaConta("Ana", "123", "RETIRADA", "Retirada", "", true);
     assert.equal(gravacao.endereco, "Rua A");
+    assert.equal(enderecosCriados.length, 1);
+});
+
+test("endereço salvo em bairro indisponível não mantém taxa anterior", () => {
+    const codigo = ler("carrinho.js");
+    const trecho = codigo.slice(codigo.indexOf("function selecionarEnderecoSalvo()"), codigo.indexOf("async function salvarDadosDaConta("));
+    const campos = {
+        "endereco-salvo": { value: "2" }, endereco: {}, "ponto-referencia": {},
+        "bairro-entrega": { options: [{ value: "Tijuca|6.00" }], value: "Tijuca|6.00" },
+        "aviso-endereco-salvo": {}
+    };
+    let atualizou = false;
+    const contexto = {
+        enderecosCliente: [{ id: 2, endereco: "Rua B", bairro: "Indisponível", referencia: "" }],
+        taxaEntregaSelecionada: 6, bairroTextoSelecionado: "Tijuca",
+        document: { getElementById: id => campos[id] },
+        atualizarTaxaEntrega() { throw new Error("Bairro inválido"); },
+        atualizarResumoFinanceiroTela() { atualizou = true; }
+    };
+    vm.runInNewContext(trecho, contexto);
+    contexto.selecionarEnderecoSalvo();
+    assert.equal(contexto.taxaEntregaSelecionada, 0);
+    assert.equal(contexto.bairroTextoSelecionado, "");
+    assert.equal(atualizou, true);
+    assert.match(campos["aviso-endereco-salvo"].textContent, /não está disponível/);
 });
 
 test("repetir pedido usa preços atuais e bloqueia produtos indisponíveis", async () => {
     const codigo = ler("conta.js");
-    const trecho = codigo.slice(codigo.indexOf("async function repetirPedido("), codigo.indexOf("async function carregarPedidos()"));
+    const trecho = codigo.slice(codigo.indexOf("async function repetirPedido("), codigo.indexOf("function pararAtualizacaoPedidos()"));
     let disponivel = true;
     let salvo;
     const contexto = {
@@ -226,4 +322,77 @@ test("repetir pedido usa preços atuais e bloqueia produtos indisponíveis", asy
     salvo = null;
     await assert.rejects(contexto.repetirPedido(pedido), /não está disponível/);
     assert.equal(salvo, null);
+});
+
+test("conta mostra todos os pedidos ativos e atualiza o status automaticamente", async () => {
+    const codigo = ler("conta.js");
+    const trecho = codigo.slice(codigo.indexOf("function pararAtualizacaoPedidos()"), codigo.indexOf("async function carregarConta()"));
+    function elemento(tag = "div") {
+        return { tag, children: [], textContent: "", appendChild(filho) { this.children.push(filho); },
+            replaceChildren() { this.children = []; }, addEventListener() {} };
+    }
+    const elementos = {};
+    let pedidos = [
+        { numeroPedido: 1, status: "RECEBIDO", retirada: false, dataCriacao: "2026-01-01", valorTotal: 10, itens: "[]" },
+        { numeroPedido: 2, status: "ENTREGA", retirada: true, dataCriacao: "2026-01-01", valorTotal: 20, itens: "[]" },
+        { numeroPedido: 3, status: "ENTREGUE", retirada: false, dataCriacao: "2026-01-01", valorTotal: 30, itens: "[]" }
+    ];
+    let proximaAtualizacao;
+    const contexto = {
+        geracaoPedidos: 0, timerPedidos: null, ultimaListaPedidos: null,
+        document: { getElementById: id => elementos[id] || (elementos[id] = elemento()), createElement: elemento },
+        api: async () => pedidos, setTimeout: funcao => { proximaAtualizacao = funcao; return 1; }, clearTimeout() {},
+        criarTexto(pai, tag, texto) { const filho = elemento(tag); filho.textContent = texto; pai.appendChild(filho); return filho; },
+        console
+    };
+    vm.runInNewContext(trecho, contexto);
+    await contexto.iniciarAtualizacaoPedidos();
+    assert.equal(elementos["pedidos-ativos"].children.length, 2);
+    assert.equal(elementos["pedidos-ativos"].children[1].children[0].children[1].textContent, "Pronto para retirada");
+    assert.equal(elementos["pedidos-ativos"].children[0].children[1].href, "acompanhar.html?numero=1");
+    pedidos = [{ ...pedidos[0], status: "ENTREGUE" }, { ...pedidos[1], status: "PREPARO" }, pedidos[2]];
+    await proximaAtualizacao();
+    assert.equal(elementos["pedidos-ativos"].children.length, 1);
+    assert.equal(elementos["pedidos-ativos"].children[0].children[0].children[1].textContent, "Em preparo");
+    assert.equal(elementos.pedidos.children.length, 3);
+});
+
+test("atualização atrasada não exibe pedidos após sair da conta", async () => {
+    const codigo = ler("conta.js");
+    const trecho = codigo.slice(codigo.indexOf("function pararAtualizacaoPedidos()"), codigo.indexOf("async function carregarConta()"));
+    let resolver;
+    let agendou = false;
+    const contexto = {
+        geracaoPedidos: 0, timerPedidos: null, ultimaListaPedidos: null,
+        api: () => new Promise(resolve => { resolver = resolve; }),
+        document: { getElementById: () => { throw new Error("Não deve atualizar a página"); } },
+        setTimeout() { agendou = true; }, clearTimeout() {}, console
+    };
+    vm.runInNewContext(trecho, contexto);
+    const atualizando = contexto.iniciarAtualizacaoPedidos();
+    contexto.pararAtualizacaoPedidos();
+    resolver([{ numeroPedido: 1, status: "RECEBIDO" }]);
+    await atualizando;
+    assert.equal(agendou, false);
+});
+
+test("sessão expirada encerra o acompanhamento e pede novo login", async () => {
+    const codigo = ler("conta.js");
+    const trecho = codigo.slice(codigo.indexOf("function pararAtualizacaoPedidos()"), codigo.indexOf("async function carregarConta()"));
+    let aviso;
+    let tela;
+    const contexto = {
+        geracaoPedidos: 0, geracaoConta: 0, timerPedidos: null, ultimaListaPedidos: null, perfilAtual: {},
+        areaCliente: { hidden: false }, areaAcesso: { hidden: true },
+        document: { body: { classList: { remove() {} } } },
+        api: async () => { const erro = new Error("Sessão expirada"); erro.status = 401; throw erro; },
+        mostrarTelaAcesso: valor => { tela = valor; }, avisar: valor => { aviso = valor; },
+        setTimeout() { throw new Error("Não deve reagendar"); }, clearTimeout() {}, console
+    };
+    vm.runInNewContext(trecho, contexto);
+    await contexto.iniciarAtualizacaoPedidos();
+    assert.equal(contexto.areaCliente.hidden, true);
+    assert.equal(contexto.areaAcesso.hidden, false);
+    assert.equal(tela, "entrar");
+    assert.match(aviso, /sessão terminou/);
 });

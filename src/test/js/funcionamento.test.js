@@ -11,9 +11,37 @@ function ler(nome) {
 test("cardápio oferece acesso à conta fora do aviso administrativo", () => {
     const html = ler("index.html");
     const areaPublica = html.slice(0, html.indexOf('id="aviso-modo-admin"'));
-    assert.match(areaPublica, /<a\b[^>]*href="conta\.html"[^>]*>[\s\S]*?Entrar ou criar conta[\s\S]*?<\/a>/);
+    assert.match(areaPublica, /<a\b[^>]*href="conta\.html"[^>]*>[\s\S]*?Minha conta[\s\S]*?<\/a>/);
     const aviso = html.slice(html.indexOf('id="aviso-modo-admin"'), html.indexOf('<section class="info-operacional"'));
     assert.doesNotMatch(aviso, /href="conta\.html"/);
+});
+
+test("abre no cardápio o prato escolhido na conta e avisa quando não está no cardápio", () => {
+    const codigo = ler("index.js");
+    const trecho = codigo.slice(codigo.indexOf("function abrirProdutoDaConta()"),
+        codigo.indexOf("function alternarAba("));
+    let clicou = false;
+    let rolou = false;
+    const aviso = { hidden: true };
+    const produto = {
+        closest: () => ({ id: "aba-PRINCIPAIS" }),
+        scrollIntoView: () => { rolou = true; }
+    };
+    const contexto = {
+        window: { location: { search: "?produto=12" } }, URLSearchParams,
+        document: {
+            getElementById: id => id === "item-12" ? produto : id === "aviso-produto-conta" ? aviso : null,
+            querySelector: seletor => seletor === '[data-aba="PRINCIPAIS"]' ? { click: () => { clicou = true; } } : null
+        }
+    };
+    vm.runInNewContext(trecho, contexto);
+    contexto.abrirProdutoDaConta();
+    assert.equal(clicou, true);
+    assert.equal(rolou, true);
+    assert.equal(aviso.hidden, true);
+    contexto.window.location.search = "?produto=99";
+    contexto.abrirProdutoDaConta();
+    assert.equal(aviso.hidden, false);
 });
 
 test("busca filtra todas as categorias sem diferenciar acentos", () => {

@@ -50,19 +50,49 @@
         .aviso-cadastro { margin: 18px 0 0; padding: 12px 14px; border-radius: 10px; background: #fff6e6; color: #76501d; font-size: .78rem; line-height: 1.45; }
         .aviso { position: sticky; top: 8px; z-index: 5; margin: 0 0 16px; padding: 14px 16px; border: 1px solid #ecd7b2; border-radius: 10px; background: #fff5df; color: #6f481b; }
         #confirmacao { max-width: 500px; margin: auto; border: 1px solid #eadfcf; border-radius: 20px; background: #fff; box-shadow: 0 20px 55px rgba(67, 45, 24, .08); }
-        #area-cliente { max-width: 720px; margin: auto; }
-        #area-cliente section { margin-bottom: 16px; padding: 25px; border: 1px solid #eadfcf; border-radius: 16px; background: #fff; }
-        #area-cliente section > p { color: #776a5d; line-height: 1.5; }
+        body.cliente-autenticado { background: radial-gradient(circle at 75% 0%, rgba(217, 144, 36, .1), transparent 28rem), #f8f3ea; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+        .cliente-autenticado .topo { display: none; }
+        .cliente-autenticado main { max-width: none; margin: 0; padding: 0; }
+        .cliente-autenticado .aviso { position: fixed; top: 12px; right: 12px; width: min(500px, calc(100% - 24px)); }
+        #area-cliente { display: flex; min-height: 100vh; }
+        .cliente-menu { position: sticky; top: 0; display: flex; width: 280px; height: 100vh; flex: 0 0 280px; flex-direction: column; padding: 32px 18px; background: linear-gradient(180deg, #29231d, #171411); box-shadow: 8px 0 24px rgba(43, 30, 17, .12); }
+        .cliente-marca { display: block; margin: 0 0 35px; color: #d99024; font-size: 1.4rem; font-weight: 900; text-align: center; text-decoration: none; }
+        .cliente-navegacao { display: grid; gap: 8px; }
+        .cliente-nav-link { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border: 1px solid transparent; border-radius: 12px; color: #e3d8c8; font-size: .95rem; font-weight: 600; text-decoration: none; }
+        .cliente-nav-link:hover { border-color: rgba(217, 144, 36, .25); background: rgba(217, 144, 36, .1); }
+        .cliente-nav-link.ativo { background: #d99024; color: #29231d; box-shadow: 0 6px 16px rgba(168, 94, 22, .25); }
+        .cliente-menu-cardapio { margin-top: auto; padding-top: 20px; border-top: 1px solid rgba(255,255,255,.12); }
+        .cliente-menu-cardapio .cliente-nav-link { justify-content: center; color: #e8ad4c; background: rgba(255,255,255,.03); }
+        .cliente-painel { width: 100%; min-width: 0; max-width: 1100px; padding: 38px clamp(20px, 4vw, 56px) 70px; }
+        .perfil-cliente { display: flex; align-items: center; gap: 18px; padding: 26px; border: 1px solid #f0e5d6; border-radius: 20px; background: #fff; }
+        .perfil-avatar { display: grid; width: 66px; height: 66px; flex: 0 0 66px; place-items: center; border-radius: 50%; background: #fff2dc; color: #99540e; font-size: 1.6rem; font-weight: 800; }
+        .perfil-identidade { min-width: 0; }
+        .perfil-identidade h1 { margin: 0; color: #30271f; font-size: 1.35rem; letter-spacing: -.03em; overflow-wrap: anywhere; }
+        .perfil-identidade p { margin: 5px 0 0; color: #817365; font-size: .86rem; overflow-wrap: anywhere; }
+        .pedidos-ativos { margin-top: 24px; }
+        #area-cliente .pedidos-ativos h2 { margin: 0 0 12px; font-size: 1.05rem; }
+        .pedidos-ativos-aviso { color: #776a5d; font-size: .85rem; line-height: 1.4; }
+        .pedido-ativo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; padding: 20px; border: 1px solid #eadbc5; border-left: 6px solid #d99024; border-radius: 16px; background: #fff; box-shadow: 0 7px 20px rgba(79, 52, 23, .06); }
+        .pedido-ativo strong, .pedido-ativo span { display: block; }
+        .pedido-ativo span { margin-top: 4px; color: #805516; font-size: .85rem; }
+        .pedido-ativo a { flex-shrink: 0; color: #99540e; font-size: .82rem; font-weight: 700; }
+        .conta-opcao { overflow: hidden; margin-top: 24px; border: 1px solid #f0e5d6; border-radius: 16px; background: #fff; }
+        .conta-cabecalho { display: flex; align-items: center; gap: 14px; padding: 18px 20px; }
+        .conta-icone { display: grid; width: 38px; height: 38px; flex: 0 0 38px; place-items: center; color: #a45d15; }
+        .conta-icone svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+        .conta-opcao-texto { flex: 1; min-width: 0; }
+        .conta-opcao-texto h2, .conta-opcao-texto small { display: block; }
+        #area-cliente .conta-opcao-texto h2 { color: #30271f; font-size: 1.05rem; }
+        .conta-opcao-texto small { margin-top: 4px; color: #776a5d; font-size: .8rem; line-height: 1.4; overflow-wrap: anywhere; }
+        .conta-conteudo { padding: 0 20px 20px; color: #574a3d; font-size: .9rem; line-height: 1.5; overflow-wrap: anywhere; }
+        .conta-conteudo > p { color: #776a5d; }
         #area-cliente button { margin: 12px 8px 0 0; padding: 10px 14px; }
         #area-cliente .item { padding: 14px 0; border-top: 1px solid #f0e9df; }
-        #area-cliente .boas-vindas-cliente { padding: 30px; border: 0; background: linear-gradient(135deg, #413021, #211b17); color: #fff8eb; }
-        .boas-vindas-cliente .etiqueta { margin: 0 0 8px; color: #eabf7e; font-size: .73rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
-        .boas-vindas-cliente h1 { margin: 0; color: #fff8eb; font-size: 1.8rem; letter-spacing: -.03em; overflow-wrap: anywhere; }
-        #area-cliente .boas-vindas-cliente > p { color: #e8dccd; }
-        .atalhos-conta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 20px; }
-        .atalhos-conta a { padding: 13px; border: 1px solid rgba(255,255,255,.16); border-radius: 11px; background: rgba(255,255,255,.08); color: #fff8eb; font-size: .8rem; font-weight: 700; text-decoration: none; }
-        .atalhos-conta strong { display: block; margin-bottom: 4px; color: #f0c077; font-size: 1.1rem; }
-        .atalhos-conta a:hover { background: rgba(255,255,255,.15); }
+        .link-produto { display: inline-block; margin: 12px 12px 0 0; color: #99540e; font-weight: 700; }
+        .escolher-favoritos { margin-top: 14px; padding-top: 14px; border-top: 1px solid #f0e9df; }
+        .escolher-favoritos > summary { color: #99540e; font-weight: 700; cursor: pointer; }
+        #area-cliente #sair { margin: 12px 0 0; padding: 10px 0; background: transparent; color: #e3d8c8; }
+        #area-cliente #sair:hover { color: #e8ad4c; text-decoration: underline; }
         @media (max-width: 700px) {
             .topo { padding: 20px; }
             main { margin-top: 12px; padding: 0 16px; }
@@ -73,9 +103,17 @@
             .beneficios { display: none; }
             .painel { padding: 28px; }
             .painel h2 { font-size: 1.55rem; }
-            #area-cliente .boas-vindas-cliente { padding: 24px; }
-            .atalhos-conta { gap: 6px; }
-            .atalhos-conta a { padding: 10px 8px; font-size: .72rem; }
+            #area-cliente { flex-direction: column; }
+            .cliente-menu { position: relative; width: 100%; height: auto; flex-basis: auto; padding: 18px 14px; }
+            .cliente-marca { margin-bottom: 16px; }
+            .cliente-navegacao { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+            .cliente-nav-link { min-width: 0; padding: 11px 12px; font-size: .85rem; }
+            .cliente-menu-cardapio { margin-top: 12px; padding-top: 12px; }
+            .cliente-painel { padding: 24px 16px 40px; }
+            .perfil-cliente { padding: 20px; }
+            .perfil-avatar { width: 56px; height: 56px; flex-basis: 56px; font-size: 1.4rem; }
+            .conta-cabecalho { padding: 16px; }
+            .conta-conteudo { padding: 0 16px 16px; }
         }
         @media (max-width: 360px) {
             .topo { padding: 18px 16px; }
@@ -176,35 +214,78 @@
     </section>
 
     <div id="area-cliente" hidden>
-        <section class="boas-vindas-cliente">
-            <p class="etiqueta">Minha conta</p>
-            <h1 id="saudacao-cliente">Olá!</h1>
-            <p id="resumo-perfil">Seus dados e pedidos em um só lugar.</p>
-            <nav class="atalhos-conta" aria-label="Atalhos da minha conta">
-                <a href="#secao-pedidos"><strong id="total-pedidos">—</strong>Meus pedidos</a>
-                <a href="#secao-favoritos"><strong id="total-favoritos">—</strong>Favoritos</a>
-                <a href="#secao-dados"><strong>✎</strong>Meus dados</a>
+        <aside class="cliente-menu" aria-label="Menu da conta">
+            <a class="cliente-marca" href="index.html">Sabor Cearense</a>
+            <nav class="cliente-navegacao" aria-label="Navegação da conta">
+                <a class="cliente-nav-link" href="#secao-dados" data-secao-cliente="secao-dados">👤 Meus dados</a>
+                <a class="cliente-nav-link" href="#secao-enderecos" data-secao-cliente="secao-enderecos">📍 Endereços</a>
+                <a class="cliente-nav-link ativo" href="#painel-pedidos" data-secao-cliente="painel-pedidos" aria-current="location">🛵 Em andamento</a>
+                <a class="cliente-nav-link" href="#secao-pedidos" data-secao-cliente="secao-pedidos">◷ Histórico</a>
+                <a class="cliente-nav-link" href="#secao-favoritos" data-secao-cliente="secao-favoritos">♡ Favoritos</a>
+                <a class="cliente-nav-link" href="#secao-sugestoes" data-secao-cliente="secao-sugestoes">✧ Sugestões</a>
             </nav>
+            <div class="cliente-menu-cardapio">
+                <a class="cliente-nav-link" href="index.html">🍽️ Ir para o cardápio</a>
+                <button type="button" id="sair">Sair da conta</button>
+            </div>
+        </aside>
+        <div class="cliente-painel">
+        <div class="perfil-cliente">
+            <span id="perfil-inicial" class="perfil-avatar" aria-hidden="true">☺</span>
+            <div class="perfil-identidade">
+                <h1 id="saudacao-cliente">Olá!</h1>
+                <p id="email-cliente"></p>
+            </div>
+        </div>
+        <section id="painel-pedidos" class="pedidos-ativos" data-painel-cliente aria-labelledby="titulo-pedidos-ativos">
+            <h2 id="titulo-pedidos-ativos">Pedidos em andamento</h2>
+            <p id="aviso-pedidos-ativos" class="pedidos-ativos-aviso" role="status">Buscando seus pedidos...</p>
+            <div id="pedidos-ativos"></div>
         </section>
-        <section id="secao-pedidos"><h2>Meus pedidos</h2><p>Pedidos feitos enquanto você estiver conectado aparecem aqui.</p><div id="pedidos"></div></section>
-        <section id="secao-favoritos"><h2>Favoritos</h2><div id="favoritos"></div></section>
-        <section><h2>Sugestões para você</h2><p>Baseadas nas categorias dos seus favoritos.</p><div id="sugestoes"></div></section>
-        <section id="secao-dados">
-            <h2>Seus dados</h2>
-            <p id="email-cliente"></p>
-            <form id="form-perfil">
-                <label>Nome completo <input name="nome" maxlength="150" autocomplete="name"></label>
-                <label>Telefone / WhatsApp <input name="telefone" type="tel" maxlength="30" autocomplete="tel"></label>
-                <label>Rua, número e complemento <input name="endereco" maxlength="250" autocomplete="street-address"></label>
-                <label>Bairro <select name="bairro"><option value="">Selecione</option></select></label>
-                <label>Ponto de referência <input name="referencia" maxlength="250"></label>
-                <button type="submit">Salvar meus dados</button>
-            </form>
-            <button type="button" id="sair">Sair da conta</button>
-        </section>
-        <section><h2>Escolher favoritos</h2><div id="catalogo"></div></section>
+            <section id="secao-pedidos" class="conta-opcao" data-painel-cliente hidden>
+                <header class="conta-cabecalho"><span class="conta-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h14v16l-3-1.5L12 20l-4-1.5L5 20zM8 8h8M8 12h8"/></svg></span><span class="conta-opcao-texto"><h2>Histórico de pedidos</h2><small id="total-pedidos">Carregando pedidos...</small></span></header>
+                <div class="conta-conteudo"><p>Pedidos feitos enquanto você estiver conectado aparecem aqui.</p><div id="pedidos"></div></div>
+            </section>
+            <section id="secao-favoritos" class="conta-opcao" data-painel-cliente hidden>
+                <header class="conta-cabecalho"><span class="conta-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20.8 5.8a5 5 0 0 0-7.1 0L12 7.5l-1.7-1.7a5 5 0 0 0-7.1 7.1L12 21l8.8-8.1a5 5 0 0 0 0-7.1z"/></svg></span><span class="conta-opcao-texto"><h2>Favoritos</h2><small id="total-favoritos">Carregando favoritos...</small></span></header>
+                <div class="conta-conteudo">
+                    <div id="favoritos"></div>
+                    <details class="escolher-favoritos"><summary>Escolher favoritos</summary><div id="catalogo"></div></details>
+                </div>
+            </section>
+            <section id="secao-sugestoes" class="conta-opcao" data-painel-cliente hidden>
+                <header class="conta-cabecalho"><span class="conta-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 2 6 6 3-6 2-2 7-2-7-6-2 6-3z"/></svg></span><span class="conta-opcao-texto"><h2>Sugestões para você</h2><small>Ideias a partir dos seus favoritos</small></span></header>
+                <div class="conta-conteudo"><p>Baseadas nas categorias dos seus favoritos.</p><div id="sugestoes"></div></div>
+            </section>
+            <section id="secao-dados" class="conta-opcao" data-painel-cliente hidden>
+                <header class="conta-cabecalho"><span class="conta-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></svg></span><span class="conta-opcao-texto"><h2>Meus dados</h2><small id="resumo-perfil">Dados de contato e entrega</small></span></header>
+                <div class="conta-conteudo">
+                    <form id="form-perfil">
+                        <label>Nome completo <input name="nome" maxlength="150" autocomplete="name"></label>
+                        <label>Telefone / WhatsApp <input name="telefone" type="tel" maxlength="30" autocomplete="tel"></label>
+                        <button type="submit">Salvar meus dados</button>
+                    </form>
+                </div>
+            </section>
+            <section id="secao-enderecos" class="conta-opcao" data-painel-cliente hidden>
+                <header class="conta-cabecalho"><span class="conta-icone" aria-hidden="true">📍</span><span class="conta-opcao-texto"><h2>Endereços de entrega</h2><small>Escolha um endereço principal para seus pedidos.</small></span></header>
+                <div class="conta-conteudo">
+                    <div id="lista-enderecos"></div>
+                    <button id="novo-endereco" type="button">Adicionar endereço</button>
+                    <form id="form-endereco" hidden>
+                        <label>Nome do endereço <input name="apelido" maxlength="50" placeholder="Ex.: Casa ou Trabalho" required></label>
+                        <label>Rua, número e complemento <input name="endereco" maxlength="250" autocomplete="street-address" required></label>
+                        <label>Bairro <select name="bairro" required><option value="">Selecione</option></select></label>
+                        <label>Ponto de referência <input name="referencia" maxlength="250"></label>
+                        <label><input name="principal" type="checkbox" style="display:inline; width:auto; min-height:0; margin:0 6px 0 0"> Usar como principal</label>
+                        <button type="submit">Salvar endereço</button>
+                        <button type="button" id="cancelar-endereco">Cancelar</button>
+                    </form>
+                </div>
+            </section>
+        </div>
     </div>
 </main>
-<script src="conta.js?v=3"></script>
+<script src="conta.js?v=7"></script>
 </body>
 </html>

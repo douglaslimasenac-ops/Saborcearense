@@ -13,8 +13,11 @@ function criarPagina(search) {
         if (!elementos.has(id)) {
             elementos.set(id, {
                 value: "", innerText: "", textContent: "", style: {}, innerHTML: "",
+                hidden: false, children: [],
                 classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
                 querySelector() { return null; },
+                appendChild(filho) { this.children.push(filho); },
+                replaceChildren() { this.children = []; },
                 scrollIntoView() {}
             });
         }
@@ -29,7 +32,7 @@ function criarPagina(search) {
         document: {
             getElementById: id => id === "txt-index-status" ? null : elemento(id),
             querySelector: () => null,
-            createElement: () => elemento("style"),
+            createElement: () => ({ children: [], appendChild(filho) { this.children.push(filho); } }),
             addEventListener() {},
             head: { appendChild() {} },
             body: { classList: { add() {}, remove() {} } }
@@ -109,4 +112,65 @@ test("erros HTTP de acompanhamento são informados ao cliente", async () => {
     await contexto.consultarStatus();
     assert.equal(elemento("txt-status-nome").innerText, "Não foi possível consultar o pedido.");
     assert.match(elemento("estado-conexao").textContent, /Não foi possível atualizar/);
+});
+
+test("acompanhamento prioriza os pedidos da conta em vez do último pedido do aparelho", async () => {
+    const { contexto, elemento, storage } = criarPagina("");
+    storage.set("ultimoPedidoIdSaborCearense", "1111");
+    contexto.fetch = async url => url.endsWith("/api/conta/pedidos")
+        ? resposta([{ numeroPedido: 4567, status: "RECEBIDO" }]) : resposta(pedido);
+    await contexto.inicializarAcompanhamento();
+    assert.equal(elemento("pedidos-conta").hidden, false);
+    assert.equal(elemento("txt-pedido-id").innerText, "#4567");
+    assert.equal(elemento("lista-pedidos-conta").children[0].children[0].href, "acompanhar.html?numero=4567");
+});
+
+test("visitante usa o pedido salvo e conta sem pedidos não usa número de outro cliente", async () => {
+    const visitante = criarPagina("");
+    visitante.storage.set("ultimoPedidoIdSaborCearense", "4567");
+    visitante.contexto.fetch = async url => url.endsWith("/api/conta/pedidos") ? resposta(null, 401) : resposta(pedido);
+    await visitante.contexto.inicializarAcompanhamento();
+    assert.equal(visitante.elemento("txt-pedido-id").innerText, "#4567");
+
+    const conta = criarPagina("");
+    conta.storage.set("ultimoPedidoIdSaborCearense", "4567");
+    conta.contexto.fetch = async () => resposta([]);
+    await conta.contexto.inicializarAcompanhamento();
+    assert.equal(conta.elemento("txt-pedido-id").innerText, "");
+    assert.match(conta.elemento("aviso-pedidos-conta").textContent, /ainda não fez pedidos/);
+});
+
+test("link explícito continua prioritário mesmo quando a conta tem outro pedido", async () => {
+    const { contexto, elemento } = criarPagina("?numero=9999");
+    contexto.fetch = async url => url.endsWith("/api/conta/pedidos")
+        ? resposta([{ numeroPedido: 4567, status: "RECEBIDO" }])
+        : resposta({ ...pedido, numeroPedido: 9999 });
+    await contexto.inicializarAcompanhamento();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(elemento("txt-pedido-id").innerText, "#9999");
+    assert.equal(elemento("lista-pedidos-conta").children.length, 1);
+});
+
+test("seleção manual não é substituída quando os pedidos da conta chegam depois", async () => {
+    const { contexto, elemento } = criarPagina("");
+    let resolverPedidos;
+    contexto.fetch = url => url.endsWith("/api/conta/pedidos")
+        ? new Promise(resolve => { resolverPedidos = resolve; })
+        : Promise.resolve(resposta({ ...pedido, numeroPedido: 9999 }));
+    const iniciando = contexto.inicializarAcompanhamento();
+    elemento("input-busca-id").value = "9999";
+    contexto.buscarNovoPedido();
+    resolverPedidos(resposta([{ numeroPedido: 4567, status: "RECEBIDO" }]));
+    await iniciando;
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(elemento("txt-pedido-id").innerText, "#9999");
+});
+
+test("falha ao carregar conta não usa pedido antigo do aparelho", async () => {
+    const { contexto, elemento, storage } = criarPagina("");
+    storage.set("ultimoPedidoIdSaborCearense", "4567");
+    contexto.fetch = async () => resposta(null, 500);
+    await contexto.inicializarAcompanhamento();
+    assert.equal(elemento("txt-pedido-id").innerText, "");
+    assert.match(elemento("aviso-pedidos-conta").textContent, /Não foi possível carregar/);
 });

@@ -21,6 +21,12 @@
             display: flex;
             gap: 10px;
         }
+        .pedidos-conta { margin: 0 0 22px; padding: 16px; border: 1px solid #eadbc5; border-radius: 12px; background: #fffaf2; text-align: left; }
+        .pedidos-conta h3 { margin: 0 0 6px; color: #493729; font-size: 1rem; }
+        .pedidos-conta p { margin: 0 0 10px; color: #776a5d; font-size: .85rem; }
+        .pedidos-conta ul { margin: 0 0 10px; padding: 0; list-style: none; }
+        .pedidos-conta li + li { margin-top: 8px; }
+        .pedidos-conta a { color: #99540e; font-weight: 700; }
         .box-busca input {
             flex: 1;
             padding: 12px;
@@ -199,6 +205,12 @@
 
     <div class="container-status">
         <h2>🌵 Rastreamento do Pedido 🌵</h2>
+        <section id="pedidos-conta" class="pedidos-conta" hidden aria-labelledby="titulo-pedidos-conta">
+            <h3 id="titulo-pedidos-conta">Seus pedidos recentes</h3>
+            <p id="aviso-pedidos-conta"></p>
+            <ul id="lista-pedidos-conta"></ul>
+            <a href="conta.html">Ver todos na minha conta →</a>
+        </section>
         
         <!-- BUSCADOR DE SESSÃO FLEXÍVEL -->
         <div class="box-busca">
@@ -279,7 +291,7 @@
     const urlParams = new URLSearchParams(window.location.search);
     let numeroDaUrl = urlParams.get('numero') || urlParams.get('id');
 
-    let pedidoId = numeroDaUrl || localStorage.getItem("ultimoPedidoIdSaborCearense");
+    let pedidoId = numeroDaUrl || null;
     let buscaPorIdLegado = Boolean(urlParams.get('id') && !urlParams.get('numero'));
     let timerAtualizacao = null;
     let ultimaConsultaStatus = 0;
@@ -289,6 +301,15 @@
     let ultimoPedidoResumo = null;
 
     document.addEventListener("DOMContentLoaded", () => {
+        inicializarAcompanhamento();
+        setInterval(() => {
+            if (document.getElementById("chat-pedido").classList.contains("aberto")) {
+                carregarChatPedido();
+            }
+        }, 5000);
+    });
+
+    function iniciarConsultaPedido() {
         if (pedidoId) {
             if (document.getElementById("txt-pedido-id")) {
                 document.getElementById("txt-pedido-id").innerText = `#${pedidoId}`;
@@ -308,12 +329,52 @@
                 elementoStatus.innerText = "Insira o número do pedido acima para rastrear.";
             }
         }
-        setInterval(() => {
-            if (document.getElementById("chat-pedido").classList.contains("aberto")) {
-                carregarChatPedido();
+    }
+
+    async function inicializarAcompanhamento() {
+        if (numeroDaUrl) iniciarConsultaPedido();
+        const consultaInicial = ultimaConsultaStatus;
+        try {
+            const resposta = await fetch(`${URL_BACKEND}/api/conta/pedidos`, { cache: "no-store" });
+            if (resposta.status === 401) {
+                if (!numeroDaUrl && consultaInicial === ultimaConsultaStatus) {
+                    pedidoId = localStorage.getItem("ultimoPedidoIdSaborCearense");
+                    iniciarConsultaPedido();
+                }
+                return;
             }
-        }, 5000);
-    });
+            if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+            const pedidos = await resposta.json();
+            if (!Array.isArray(pedidos)) throw new Error("Lista de pedidos inválida");
+            const area = document.getElementById("pedidos-conta");
+            const lista = document.getElementById("lista-pedidos-conta");
+            lista.replaceChildren();
+            document.getElementById("aviso-pedidos-conta").textContent = pedidos.length
+                ? "Escolha um pedido ou consulte outro pelo número."
+                : "Você ainda não fez pedidos com esta conta.";
+            pedidos.slice(0, 3).forEach(pedido => {
+                const item = document.createElement("li");
+                const link = document.createElement("a");
+                link.href = `acompanhar.html?numero=${encodeURIComponent(pedido.numeroPedido)}`;
+                link.textContent = `Pedido #${pedido.numeroPedido} — ${pedido.status}`;
+                item.appendChild(link);
+                lista.appendChild(item);
+            });
+            area.hidden = false;
+            if (!numeroDaUrl && consultaInicial === ultimaConsultaStatus) {
+                pedidoId = pedidos.length ? String(pedidos[0].numeroPedido) : null;
+                iniciarConsultaPedido();
+            }
+        } catch (erro) {
+            console.error("Não foi possível carregar os pedidos da conta:", erro);
+            document.getElementById("pedidos-conta").hidden = false;
+            document.getElementById("aviso-pedidos-conta").textContent =
+                "Não foi possível carregar seus pedidos. Você pode consultar pelo número.";
+            if (!numeroDaUrl && consultaInicial === ultimaConsultaStatus) {
+                document.getElementById("txt-status-nome").innerText = "Insira o número do pedido acima para rastrear.";
+            }
+        }
+    }
 
     function buscarNovoPedido() {
         const inputElement = document.getElementById("input-busca-id");

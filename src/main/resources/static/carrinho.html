@@ -494,7 +494,7 @@
                 <h2>👤 Seus dados</h2>
                 <p class="secao-intro">Informe como podemos identificar e contatar você.</p>
                 <p id="aviso-conta-cliente"><a href="conta.html">Entre ou crie sua conta</a> para salvar seus dados e pedidos.</p>
-                <label id="opcao-salvar-dados" hidden><input type="checkbox" id="salvar-dados-conta" checked> Salvar meus dados para os próximos pedidos</label>
+                <label id="opcao-salvar-dados" hidden><input type="checkbox" id="salvar-dados-conta" checked> Salvar meus dados e endereço para os próximos pedidos</label>
                 <div class="form-grupo">
                     <label for="nome">Nome Completo</label>
                     <input type="text" id="nome" required placeholder="Digite o nome de quem vai receber">
@@ -522,6 +522,11 @@
                 </div>
                 <div id="campos-entrega">
                 <h3>📍 Endereço de entrega</h3>
+                <div class="form-grupo" id="grupo-endereco-salvo" hidden>
+                    <label for="endereco-salvo">Endereço salvo</label>
+                    <select id="endereco-salvo"><option value="">Digitar outro endereço</option></select>
+                    <small id="aviso-endereco-salvo" role="status"></small>
+                </div>
                 <div class="form-grupo">
                     <label for="bairro-entrega">Selecione o Bairro de Entrega</label>
                     <select id="bairro-entrega" required onchange="atualizarTaxaEntrega(this.value)">
@@ -606,7 +611,7 @@
     </div>
      <!-- Vincle o seu novo arquivo externo aqui de forma limpa -->
     <script src="ordenar-itens.js"></script>
-    <script src="carrinho.js?v=9"></script>
+    <script src="carrinho.js?v=10"></script>
     <script src="chat-widget.js"></script>
 </body>
 </html>

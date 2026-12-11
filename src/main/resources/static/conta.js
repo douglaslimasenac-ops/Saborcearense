@@ -6,6 +6,12 @@ const areaCliente = document.getElementById("area-cliente");
 const areaConfirmacao = document.getElementById("confirmacao");
 let perfilAtual = null;
 let catalogo = [];
+let enderecosSalvos = [];
+let enderecoEditando = null;
+let timerPedidos = null;
+let geracaoPedidos = 0;
+let ultimaListaPedidos = null;
+let geracaoConta = 0;
 
 function mostrarTelaAcesso(tela) {
     for (const nome of ["entrar", "cadastro", "recuperar"]) {
@@ -27,6 +33,26 @@ document.querySelectorAll("[data-mostrar-senha]").forEach(botao => {
     });
 });
 
+const linksCliente = document.querySelectorAll("[data-secao-cliente]");
+const paineisCliente = document.querySelectorAll("[data-painel-cliente]");
+
+function mostrarSecaoCliente(id) {
+    const selecionada = Array.from(paineisCliente).some(painel => painel.id === id) ? id : "painel-pedidos";
+    paineisCliente.forEach(painel => { painel.hidden = painel.id !== selecionada; });
+    linksCliente.forEach(link => {
+        const ativa = link.dataset.secaoCliente === selecionada;
+        link.classList.toggle("ativo", ativa);
+        if (ativa) link.setAttribute("aria-current", "location");
+        else link.removeAttribute("aria-current");
+    });
+}
+
+linksCliente.forEach(link => {
+    link.addEventListener("click", () => mostrarSecaoCliente(link.dataset.secaoCliente));
+});
+window.addEventListener("hashchange", () => mostrarSecaoCliente(location.hash.slice(1)));
+mostrarSecaoCliente(location.hash.slice(1));
+
 function validarSenhas(dados) {
     const senha = dados.get("senha");
     if (senha !== dados.get("repeticao")) throw new Error("As senhas não coincidem.");
@@ -43,10 +69,12 @@ function avisar(texto) {
 function atualizarResumoPerfil() {
     const nome = (perfilAtual.nome || "").trim().split(/\s+/)[0];
     document.getElementById("saudacao-cliente").textContent = nome ? `Olá, ${nome}!` : "Olá! Que bom ter você aqui.";
-    document.getElementById("resumo-perfil").textContent = perfilAtual.nome && perfilAtual.telefone && perfilAtual.endereco && perfilAtual.bairro
-        ? "Seus dados e pedidos em um só lugar."
-        : "Complete seus dados para agilizar seus próximos pedidos.";
-    document.getElementById("total-favoritos").textContent = perfilAtual.favoritos.length;
+    document.getElementById("perfil-inicial").textContent = nome ? Array.from(nome)[0].toLocaleUpperCase("pt-BR") : "☺";
+    document.getElementById("resumo-perfil").textContent = perfilAtual.nome && perfilAtual.telefone && enderecosSalvos.length
+        ? "Dados de contato e entrega"
+        : "Complete seus dados para agilizar os pedidos";
+    const totalFavoritos = perfilAtual.favoritos.length;
+    document.getElementById("total-favoritos").textContent = `${totalFavoritos} ${totalFavoritos === 1 ? "prato salvo" : "pratos salvos"}`;
 }
 
 async function api(url, opcoes = {}) {
@@ -134,18 +162,105 @@ registrarFormulario("form-senha", async dados => {
 });
 
 registrarFormulario("form-perfil", async dados => {
-    const perfil = Object.fromEntries(["nome", "telefone", "endereco", "bairro", "referencia"]
-        .map(campo => [campo, dados.get(campo)]));
+    const perfil = { nome: dados.get("nome"), telefone: dados.get("telefone"),
+        endereco: perfilAtual.endereco, bairro: perfilAtual.bairro, referencia: perfilAtual.referencia };
     perfilAtual = await api("/api/conta/perfil", { method: "PUT", body: JSON.stringify(perfil) });
     atualizarResumoPerfil();
     avisar("Seus dados foram salvos.");
 });
 
+function editarEndereco(endereco = null) {
+    enderecoEditando = endereco ? endereco.id : null;
+    const form = document.getElementById("form-endereco");
+    form.reset();
+    form.elements.principal.disabled = Boolean(endereco && endereco.principal);
+    if (endereco) {
+        for (const campo of ["apelido", "endereco", "referencia"]) form.elements[campo].value = endereco[campo] || "";
+        const bairro = form.elements.bairro;
+        if (!Array.from(bairro.options).some(opcao => opcao.value === endereco.bairro)) {
+            bairro.add(new Option(`${endereco.bairro} (indisponível)`, endereco.bairro));
+        }
+        bairro.value = endereco.bairro;
+        form.elements.principal.checked = endereco.principal;
+    }
+    form.hidden = false;
+    form.elements.apelido.focus();
+}
+
+document.getElementById("novo-endereco").addEventListener("click", () => editarEndereco());
+document.getElementById("cancelar-endereco").addEventListener("click", () => {
+    document.getElementById("form-endereco").hidden = true;
+    enderecoEditando = null;
+});
+
+registrarFormulario("form-endereco", async dados => {
+    const endereco = Object.fromEntries(["apelido", "endereco", "bairro", "referencia"].map(campo => [campo, dados.get(campo)]));
+    endereco.principal = dados.get("principal") === "on" ||
+        enderecosSalvos.some(item => item.id === enderecoEditando && item.principal);
+    await api(enderecoEditando === null ? "/api/conta/enderecos" : `/api/conta/enderecos/${enderecoEditando}`, {
+        method: enderecoEditando === null ? "POST" : "PUT", body: JSON.stringify(endereco)
+    });
+    document.getElementById("form-endereco").hidden = true;
+    enderecoEditando = null;
+    await carregarEnderecos();
+    avisar("Endereço salvo.");
+});
+
+async function carregarEnderecos() {
+    const geracao = geracaoConta;
+    const enderecos = await api("/api/conta/enderecos", { cache: "no-store" });
+    if (geracao !== geracaoConta) return;
+    enderecosSalvos = enderecos;
+    const lista = document.getElementById("lista-enderecos");
+    lista.replaceChildren();
+    if (!enderecosSalvos.length) criarTexto(lista, "p", "Você ainda não salvou endereços.");
+    enderecosSalvos.forEach(endereco => {
+        const item = document.createElement("div");
+        item.className = "item";
+        criarTexto(item, "strong", `${endereco.apelido}${endereco.principal ? " · Principal" : ""}`);
+        criarTexto(item, "p", `${endereco.endereco} — ${endereco.bairro}${endereco.referencia ? ` · ${endereco.referencia}` : ""}`);
+        const editar = criarTexto(item, "button", "Editar");
+        editar.type = "button";
+        editar.addEventListener("click", () => editarEndereco(endereco));
+        if (!endereco.principal) {
+            const principal = criarTexto(item, "button", "Usar como principal");
+            principal.type = "button";
+            principal.addEventListener("click", async () => {
+                principal.disabled = true;
+                try {
+                    await api(`/api/conta/enderecos/${endereco.id}`, { method: "PUT", body: JSON.stringify({ ...endereco, principal: true }) });
+                    await carregarEnderecos();
+                    avisar("Endereço principal atualizado.");
+                } catch (erro) { console.error("Não foi possível definir o endereço principal:", erro); avisar(erro.message); }
+                finally { principal.disabled = false; }
+            });
+        }
+        const excluir = criarTexto(item, "button", "Excluir");
+        excluir.type = "button";
+        excluir.addEventListener("click", async () => {
+            if (!confirm(`Excluir o endereço "${endereco.apelido}"?`)) return;
+            excluir.disabled = true;
+            try {
+                await api(`/api/conta/enderecos/${endereco.id}`, { method: "DELETE" });
+                if (enderecoEditando === endereco.id) document.getElementById("form-endereco").hidden = true;
+                await carregarEnderecos();
+                avisar("Endereço excluído.");
+            } catch (erro) { console.error("Não foi possível excluir o endereço:", erro); avisar(erro.message); }
+            finally { excluir.disabled = false; }
+        });
+        lista.appendChild(item);
+    });
+    atualizarResumoPerfil();
+}
+
 async function sair(voltarAoCardapio = false) {
     try {
         await api("/api/conta/sair", { method: "POST" });
+        geracaoConta++;
+        pararAtualizacaoPedidos();
         perfilAtual = null;
         areaCliente.hidden = true;
+        document.body.classList.remove("cliente-autenticado");
         areaAcesso.hidden = false;
         if (voltarAoCardapio) {
             location.href = "index.html";
@@ -181,6 +296,9 @@ function mostrarProdutos(id, produtos, permitirFavoritar) {
         item.className = "item";
         criarTexto(item, "strong", produto.nome);
         criarTexto(item, "span", ` — R$ ${Number(produto.preco).toFixed(2).replace(".", ",")}`);
+        const link = criarTexto(item, "a", "Ver no cardápio");
+        link.className = "link-produto";
+        link.href = `index.html?produto=${encodeURIComponent(produto.id)}`;
         if (permitirFavoritar) {
             const favorito = perfilAtual.favoritos.includes(produto.id);
             const botao = criarTexto(item, "button", favorito ? "Remover favorito" : "Favoritar");
@@ -246,9 +364,47 @@ async function repetirPedido(pedido) {
     location.href = "index.html";
 }
 
-async function carregarPedidos() {
-    const pedidos = await api("/api/conta/pedidos");
-    document.getElementById("total-pedidos").textContent = pedidos.length;
+function pararAtualizacaoPedidos() {
+    geracaoPedidos++;
+    if (timerPedidos !== null) clearTimeout(timerPedidos);
+    timerPedidos = null;
+    ultimaListaPedidos = null;
+}
+
+function statusPedido(pedido) {
+    const descricoes = {
+        RECEBIDO: "Pedido recebido",
+        PREPARO: "Em preparo",
+        ENTREGA: pedido.retirada ? "Pronto para retirada" : "Saiu para entrega"
+    };
+    return descricoes[pedido.status] || `Status: ${pedido.status}`;
+}
+
+async function carregarPedidos(geracao) {
+    const pedidos = await api("/api/conta/pedidos", { cache: "no-store" });
+    if (geracao !== geracaoPedidos) return;
+    if (!Array.isArray(pedidos)) throw new Error("Não foi possível ler seus pedidos.");
+    const ativos = pedidos.filter(pedido => pedido.status !== "ENTREGUE" && pedido.status !== "CANCELADO");
+    const aviso = document.getElementById("aviso-pedidos-ativos");
+    const textoAviso = ativos.length ? "Atualização automática enquanto esta página estiver aberta." : "Nenhum pedido em andamento.";
+    if (aviso.textContent !== textoAviso) aviso.textContent = textoAviso;
+    const assinatura = JSON.stringify(pedidos);
+    if (assinatura === ultimaListaPedidos) return;
+    ultimaListaPedidos = assinatura;
+    const listaAtivos = document.getElementById("pedidos-ativos");
+    listaAtivos.replaceChildren();
+    ativos.forEach(pedido => {
+        const item = document.createElement("div");
+        item.className = "pedido-ativo";
+        const descricao = document.createElement("div");
+        criarTexto(descricao, "strong", `Pedido #${pedido.numeroPedido}`);
+        criarTexto(descricao, "span", statusPedido(pedido));
+        item.appendChild(descricao);
+        const link = criarTexto(item, "a", "Ver detalhes");
+        link.href = `acompanhar.html?numero=${encodeURIComponent(pedido.numeroPedido)}`;
+        listaAtivos.appendChild(item);
+    });
+    document.getElementById("total-pedidos").textContent = `${pedidos.length} ${pedidos.length === 1 ? "pedido" : "pedidos"}`;
     const lista = document.getElementById("pedidos");
     lista.replaceChildren();
     if (!pedidos.length) criarTexto(lista, "p", "Você ainda não fez pedidos com esta conta.");
@@ -257,6 +413,9 @@ async function carregarPedidos() {
         item.className = "item";
         criarTexto(item, "strong", `Pedido #${pedido.numeroPedido} — ${pedido.status}`);
         criarTexto(item, "p", `${new Date(pedido.dataCriacao).toLocaleString("pt-BR")} — R$ ${Number(pedido.valorTotal).toFixed(2).replace(".", ",")}`);
+        const acompanhar = criarTexto(item, "a", "Acompanhar pedido");
+        acompanhar.className = "link-produto";
+        acompanhar.href = `acompanhar.html?numero=${encodeURIComponent(pedido.numeroPedido)}`;
         try {
             const itens = JSON.parse(pedido.itens);
             if (!Array.isArray(itens)) throw new Error("Itens inválidos");
@@ -279,23 +438,54 @@ async function carregarPedidos() {
     });
 }
 
+function iniciarAtualizacaoPedidos() {
+    pararAtualizacaoPedidos();
+    const geracao = geracaoPedidos;
+    async function atualizar() {
+        try {
+            await carregarPedidos(geracao);
+        } catch (erro) {
+            if (geracao !== geracaoPedidos) return;
+            console.error("Não foi possível atualizar os pedidos:", erro);
+            if (erro.status === 401) {
+                geracaoConta++;
+                pararAtualizacaoPedidos();
+                perfilAtual = null;
+                areaCliente.hidden = true;
+                document.body.classList.remove("cliente-autenticado");
+                areaAcesso.hidden = false;
+                mostrarTelaAcesso("entrar");
+                avisar("Sua sessão terminou. Entre novamente na sua conta.");
+                return;
+            }
+            document.getElementById("aviso-pedidos-ativos").textContent =
+                "Não foi possível atualizar os pedidos. Tentaremos novamente.";
+        }
+        if (geracao === geracaoPedidos) timerPedidos = setTimeout(atualizar, 7000);
+    }
+    return atualizar();
+}
+
 async function carregarConta() {
-    perfilAtual = await api("/api/conta/perfil");
+    const geracao = ++geracaoConta;
+    const perfil = await api("/api/conta/perfil");
+    if (geracao !== geracaoConta) return;
+    perfilAtual = perfil;
+    mostrarSecaoCliente(location.hash.slice(1));
     areaAcesso.hidden = true;
     areaCliente.hidden = false;
+    document.body.classList.add("cliente-autenticado");
     atualizarResumoPerfil();
     document.getElementById("email-cliente").textContent = perfilAtual.email;
     const form = document.getElementById("form-perfil");
-    for (const campo of ["nome", "telefone", "endereco", "referencia"]) form.elements[campo].value = perfilAtual[campo] || "";
+    for (const campo of ["nome", "telefone"]) form.elements[campo].value = perfilAtual[campo] || "";
+    const atualizacao = iniciarAtualizacaoPedidos();
     const bairros = await api("/api/bairros");
-    const select = form.elements.bairro;
+    if (geracao !== geracaoConta) return;
+    const select = document.getElementById("form-endereco").elements.bairro;
     select.replaceChildren(new Option("Selecione", ""));
     bairros.forEach(bairro => select.add(new Option(bairro.nome, bairro.nome)));
-    if (perfilAtual.bairro && !bairros.some(b => b.nome === perfilAtual.bairro)) {
-        select.add(new Option(`${perfilAtual.bairro} (indisponível)`, perfilAtual.bairro));
-    }
-    select.value = perfilAtual.bairro || "";
-    await Promise.all([carregarPedidos(), carregarProdutos()]);
+    await Promise.all([atualizacao, carregarProdutos(), carregarEnderecos()]);
 }
 
 if (!acaoToken) {

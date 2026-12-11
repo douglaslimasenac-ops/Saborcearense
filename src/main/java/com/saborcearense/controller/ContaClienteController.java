@@ -24,9 +24,11 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.saborcearense.model.ContaCliente;
+import com.saborcearense.model.EnderecoCliente;
 import com.saborcearense.model.Pedido;
 import com.saborcearense.model.Produto;
 import com.saborcearense.repository.ContaClienteRepository;
+import com.saborcearense.repository.EnderecoClienteRepository;
 import com.saborcearense.repository.ItemCardapioRepository;
 import com.saborcearense.repository.PedidoRepository;
 import com.saborcearense.service.ContaClienteService;
@@ -45,13 +47,15 @@ public class ContaClienteController {
     private final ContaClienteRepository contas;
     private final PedidoRepository pedidos;
     private final ItemCardapioRepository produtos;
+    private final EnderecoClienteRepository enderecos;
 
     public ContaClienteController(ContaClienteService service, ContaClienteRepository contas,
-            PedidoRepository pedidos, ItemCardapioRepository produtos) {
+            PedidoRepository pedidos, ItemCardapioRepository produtos, EnderecoClienteRepository enderecos) {
         this.service = service;
         this.contas = contas;
         this.pedidos = pedidos;
         this.produtos = produtos;
+        this.enderecos = enderecos;
     }
 
     record EmailRequest(@NotBlank @Email @Size(max = 254) String email) {}
@@ -62,8 +66,12 @@ public class ContaClienteController {
             @Size(max = 250) String referencia) {}
     record Perfil(String email, String nome, String telefone, String endereco, String bairro,
             String referencia, Set<Long> favoritos) {}
+    record EnderecoRequest(@NotBlank @Size(max = 50) String apelido,
+            @NotBlank @Size(max = 250) String endereco, @NotBlank @Size(max = 100) String bairro,
+            @Size(max = 250) String referencia, boolean principal) {}
+    record EnderecoResposta(Long id, String apelido, String endereco, String bairro, String referencia, boolean principal) {}
     record PedidoConta(Long numeroPedido, String status, LocalDateTime dataCriacao,
-            java.math.BigDecimal valorTotal, String itens) {}
+            java.math.BigDecimal valorTotal, String itens, boolean retirada) {}
 
     @PostMapping("/auth/cadastro")
     public ResponseEntity<Void> cadastrar(@Valid @RequestBody LoginRequest dados) {
@@ -124,6 +132,96 @@ public class ContaClienteController {
         return perfilDe(contas.save(conta));
     }
 
+    @GetMapping("/enderecos")
+    @Transactional
+    public List<EnderecoResposta> listarEnderecos(@CookieValue(value = "sc_conta", required = false) String token) {
+        ContaCliente conta = prepararEnderecos(token);
+        return enderecos.findByContaIdOrderByIdAsc(conta.getId()).stream().map(ContaClienteController::enderecoDe).toList();
+    }
+
+    @PostMapping("/enderecos")
+    @Transactional
+    public EnderecoResposta criarEndereco(@CookieValue(value = "sc_conta", required = false) String token,
+            @RequestHeader(value = "X-Conta-Cliente", required = false) String marcador,
+            @Valid @RequestBody EnderecoRequest dados) {
+        validarMarcador(marcador);
+        ContaCliente conta = prepararEnderecos(token);
+        List<EnderecoCliente> existentes = enderecos.findByContaIdOrderByIdAsc(conta.getId());
+        EnderecoCliente endereco = new EnderecoCliente();
+        endereco.setContaId(conta.getId());
+        preencherEndereco(endereco, dados);
+        if (existentes.isEmpty() || dados.principal()) {
+            existentes.forEach(item -> item.setPrincipal(false));
+            endereco.setPrincipal(true);
+        }
+        return enderecoDe(enderecos.save(endereco));
+    }
+
+    @PutMapping("/enderecos/{id}")
+    @Transactional
+    public EnderecoResposta atualizarEndereco(@CookieValue(value = "sc_conta", required = false) String token,
+            @RequestHeader(value = "X-Conta-Cliente", required = false) String marcador, @PathVariable Long id,
+            @Valid @RequestBody EnderecoRequest dados) {
+        validarMarcador(marcador);
+        ContaCliente conta = prepararEnderecos(token);
+        EnderecoCliente endereco = enderecos.findByIdAndContaId(id, conta.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Endereço não encontrado"));
+        preencherEndereco(endereco, dados);
+        if (dados.principal()) {
+            enderecos.findByContaIdOrderByIdAsc(conta.getId()).forEach(item -> item.setPrincipal(item.getId().equals(id)));
+        }
+        return enderecoDe(enderecos.save(endereco));
+    }
+
+    @DeleteMapping("/enderecos/{id}")
+    @Transactional
+    public ResponseEntity<Void> excluirEndereco(@CookieValue(value = "sc_conta", required = false) String token,
+            @RequestHeader(value = "X-Conta-Cliente", required = false) String marcador, @PathVariable Long id) {
+        validarMarcador(marcador);
+        ContaCliente conta = prepararEnderecos(token);
+        EnderecoCliente endereco = enderecos.findByIdAndContaId(id, conta.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Endereço não encontrado"));
+        enderecos.delete(endereco);
+        if (endereco.isPrincipal()) {
+            enderecos.flush();
+            enderecos.findByContaIdOrderByIdAsc(conta.getId()).stream().findFirst().ifPresent(item -> item.setPrincipal(true));
+        }
+        return ResponseEntity.noContent().build();
+    }
+
+    private ContaCliente prepararEnderecos(String token) {
+        ContaCliente autenticada = exigirConta(token);
+        ContaCliente conta = contas.bloquearPorId(autenticada.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Entre na sua conta"));
+        if (!Boolean.TRUE.equals(conta.getEnderecosMigrados())) {
+            if (java.util.stream.Stream.of(conta.getEndereco(), conta.getBairro(), conta.getReferencia())
+                    .anyMatch(valor -> valor != null && !valor.isBlank())) {
+                EnderecoCliente anterior = new EnderecoCliente();
+                anterior.setContaId(conta.getId());
+                anterior.setApelido("Endereço salvo");
+                anterior.setEndereco(conta.getEndereco() == null ? "" : conta.getEndereco());
+                anterior.setBairro(conta.getBairro() == null ? "" : conta.getBairro());
+                anterior.setReferencia(conta.getReferencia());
+                anterior.setPrincipal(true);
+                enderecos.save(anterior);
+            }
+            conta.setEnderecosMigrados(true);
+        }
+        return conta;
+    }
+
+    private static void preencherEndereco(EnderecoCliente endereco, EnderecoRequest dados) {
+        endereco.setApelido(dados.apelido().trim());
+        endereco.setEndereco(dados.endereco().trim());
+        endereco.setBairro(dados.bairro().trim());
+        endereco.setReferencia(limpar(dados.referencia()));
+    }
+
+    private static EnderecoResposta enderecoDe(EnderecoCliente endereco) {
+        return new EnderecoResposta(endereco.getId(), endereco.getApelido(), endereco.getEndereco(),
+                endereco.getBairro(), endereco.getReferencia(), endereco.isPrincipal());
+    }
+
     @GetMapping("/pedidos")
     @Transactional(readOnly = true)
     public List<PedidoConta> historico(@CookieValue(value = "sc_conta", required = false) String token) {
@@ -182,8 +280,10 @@ public class ContaClienteController {
     }
 
     private static PedidoConta resumoPedido(Pedido pedido) {
+        boolean retirada = pedido.getEndereco() != null
+                && pedido.getEndereco().trim().regionMatches(true, 0, "RETIRADA", 0, "RETIRADA".length());
         return new PedidoConta(pedido.getNumeroPedido(), pedido.getStatus(), pedido.getDataCriacao(),
-                pedido.getValorTotal(), pedido.getItens());
+                pedido.getValorTotal(), pedido.getItens(), retirada);
     }
 
     private static String limpar(String valor) {

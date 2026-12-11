@@ -56,7 +56,9 @@
                 const perfil = await resposta.json();
                 const nome = typeof perfil.nome === "string" ? perfil.nome.trim().split(/\s+/)[0] : "";
                 const primeiroNome = nome.length > 18 ? nome.slice(0, 18) + "…" : nome;
-                link.textContent = primeiroNome ? `👤 Olá, ${primeiroNome}` : "👤 Minha conta";
+                link.textContent = primeiroNome ? `👤 Conta · ${primeiroNome}` : "👤 Minha conta";
+                link.setAttribute("aria-label", primeiroNome ? `Minha conta de ${nome}` : "Minha conta");
+                document.getElementById("link-pedidos-conta").hidden = false;
             } catch (erro) {
                 console.error("Não foi possível carregar o perfil no cardápio:", erro);
                 link.textContent = "👤 Minha conta";
@@ -178,10 +180,25 @@
                 atualizarBloqueioFuncionamento();
                 const busca = document.getElementById("termo-busca");
                 if (busca && busca.value.trim()) filtrarCardapio(busca.value);
+                abrirProdutoDaConta();
 
             } catch(e) { 
                 console.error("Erro ao carregar cardápio:", e); 
             }
+        }
+
+        function abrirProdutoDaConta() {
+            const id = new URLSearchParams(window.location.search).get("produto");
+            if (!id) return;
+            const produto = /^\d+$/.test(id) ? document.getElementById(`item-${id}`) : null;
+            const secao = produto && produto.closest(".menu-section");
+            const aba = secao && document.querySelector(`[data-aba="${secao.id.replace("aba-", "")}"]`);
+            if (!produto || !aba) {
+                document.getElementById("aviso-produto-conta").hidden = false;
+                return;
+            }
+            aba.click();
+            produto.scrollIntoView({ block: "center" });
         }
         
 

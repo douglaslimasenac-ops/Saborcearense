@@ -108,7 +108,8 @@ class ContaClienteTest {
                 .andExpect(status().isOk());
         mvc.perform(get("/api/conta/pedidos").cookie(conta))
                 .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].numeroPedido").value(numero));
+                .andExpect(jsonPath("$[0].numeroPedido").value(numero))
+                .andExpect(jsonPath("$[0].retirada").value(true));
         mvc.perform(get("/api/conta/pedidos")).andExpect(status().isUnauthorized());
         cadastrar("outra-conta@example.test");
         Cookie outraConta = entrar("outra-conta@example.test");
@@ -133,6 +134,46 @@ class ContaClienteTest {
                 .andExpect(jsonPath("$[?(@.numeroPedido == " + numero + ")]", hasSize(0)));
         mvc.perform(get("/api/conta/pedidos").cookie(conta))
                 .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)));
+    }
+
+    @Test
+    void enderecosSaoPrivadosMigradosEPermitemEscolherPrincipal() throws Exception {
+        cadastrar("enderecos@example.test");
+        Cookie conta = entrar("enderecos@example.test");
+        mvc.perform(put("/api/conta/perfil").cookie(conta).header("X-Conta-Cliente", "1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nome\":\"Cliente\",\"endereco\":\"Rua Antiga, 1\",\"bairro\":\"Tijuca\",\"referencia\":\"Praça\"}"))
+                .andExpect(status().isOk());
+        String migrados = mvc.perform(get("/api/conta/enderecos").cookie(conta))
+                .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].endereco").value("Rua Antiga, 1"))
+                .andExpect(jsonPath("$[0].principal").value(true)).andReturn().getResponse().getContentAsString();
+        long antigo = mapper.readTree(migrados).get(0).get("id").asLong();
+        String trabalho = "{\"apelido\":\"Trabalho\",\"endereco\":\"Rua Nova, 2\",\"bairro\":\"Tijuca\",\"referencia\":\"\",\"principal\":true}";
+        mvc.perform(post("/api/conta/enderecos").cookie(conta).contentType(MediaType.APPLICATION_JSON).content(trabalho))
+                .andExpect(status().isForbidden());
+        String criado = mvc.perform(post("/api/conta/enderecos").cookie(conta).header("X-Conta-Cliente", "1")
+                .contentType(MediaType.APPLICATION_JSON).content(trabalho))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.principal").value(true)).andReturn().getResponse().getContentAsString();
+        long novo = mapper.readTree(criado).get("id").asLong();
+        mvc.perform(get("/api/conta/enderecos").cookie(conta)).andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].principal").value(false)).andExpect(jsonPath("$[1].principal").value(true));
+        cadastrar("endereco-outra@example.test");
+        Cookie outra = entrar("endereco-outra@example.test");
+        mvc.perform(delete("/api/conta/enderecos/{id}", novo).cookie(outra).header("X-Conta-Cliente", "1"))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/conta/enderecos/{id}", novo).cookie(outra).header("X-Conta-Cliente", "1")
+                .contentType(MediaType.APPLICATION_JSON).content(trabalho)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/conta/enderecos")).andExpect(status().isUnauthorized());
+        mvc.perform(delete("/api/conta/enderecos/{id}", novo).cookie(conta).header("X-Conta-Cliente", "1"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/conta/enderecos").cookie(conta)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].principal").value(true));
+        mvc.perform(delete("/api/conta/enderecos/{id}", antigo).cookie(conta).header("X-Conta-Cliente", "1"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/conta/enderecos").cookie(conta)).andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
     }
 
     @Test

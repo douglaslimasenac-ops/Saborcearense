@@ -31,6 +31,7 @@ public class ContaCliente {
     private boolean emailConfirmado;
 
     private Boolean cadastroSemConfirmacao;
+    private Boolean enderecosMigrados;
 
     @Column(length = 150)
     private String nome;
@@ -61,6 +62,8 @@ public class ContaCliente {
     public void setEmailConfirmado(boolean emailConfirmado) { this.emailConfirmado = emailConfirmado; }
     public Boolean getCadastroSemConfirmacao() { return cadastroSemConfirmacao; }
     public void setCadastroSemConfirmacao(Boolean cadastroSemConfirmacao) { this.cadastroSemConfirmacao = cadastroSemConfirmacao; }
+    public Boolean getEnderecosMigrados() { return enderecosMigrados; }
+    public void setEnderecosMigrados(Boolean enderecosMigrados) { this.enderecosMigrados = enderecosMigrados; }
     public String getNome() { return nome; }
     public void setNome(String nome) { this.nome = nome; }
     public String getTelefone() { return telefone; }

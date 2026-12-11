@@ -1808,6 +1808,16 @@ button {
 }
 
 /* Cardápio: navegação compacta e cartões de produtos */
+.link-pedidos-conta {
+    display: block;
+    margin-bottom: 10px;
+    color: #99540e;
+    font-size: .88rem;
+    font-weight: 700;
+    text-decoration: none;
+}
+.link-pedidos-conta:hover { text-decoration: underline; }
+.link-pedidos-conta[hidden] { display: none; }
 .topo-cardapio {
     display: flex;
     align-items: center;

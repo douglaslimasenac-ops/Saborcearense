@@ -15,6 +15,7 @@ let preparacaoContaCliente = Promise.resolve();
 let contaClienteAtiva = false;
 let falhaContaCliente = false;
 let perfilCliente = null;
+let enderecosCliente = [];
 
 const URL_API_BACKEND = window.location.origin;
 const modoPedidoAdmin = new URLSearchParams(window.location.search).get("admin") === "1";
@@ -86,16 +87,25 @@ async function carregarDadosConta(bairrosCarregados) {
         contaClienteAtiva = true;
         document.getElementById("aviso-conta-cliente").textContent = `Pedido vinculado à conta ${perfilCliente.email}.`;
         document.getElementById("opcao-salvar-dados").hidden = false;
-        for (const [id, campo] of [["nome", "nome"], ["telefone", "telefone"], ["endereco", "endereco"], ["ponto-referencia", "referencia"]]) {
+        for (const [id, campo] of [["nome", "nome"], ["telefone", "telefone"]]) {
             const entrada = document.getElementById(id);
             if (!entrada.value && perfilCliente[campo]) entrada.value = perfilCliente[campo];
         }
+        const respostaEnderecos = await fetch(`${URL_API_BACKEND}/api/conta/enderecos`, { cache: "no-store" });
+        if (!respostaEnderecos.ok) throw new Error(`HTTP ${respostaEnderecos.status}`);
+        enderecosCliente = await respostaEnderecos.json();
+        if (!Array.isArray(enderecosCliente)) throw new Error("Lista de endereços inválida");
         await bairrosCarregados;
-        const select = document.getElementById("bairro-entrega");
-        const opcao = Array.from(select.options).find(item => item.value.split("|")[0] === perfilCliente.bairro);
-        if (!select.value && opcao) {
-            select.value = opcao.value;
-            atualizarTaxaEntrega(opcao.value);
+        const seletor = document.getElementById("endereco-salvo");
+        seletor.replaceChildren(new Option("Digitar outro endereço", ""));
+        enderecosCliente.forEach(item => seletor.add(new Option(`${item.apelido}${item.principal ? " (principal)" : ""}`, String(item.id))));
+        document.getElementById("grupo-endereco-salvo").hidden = !enderecosCliente.length;
+        seletor.addEventListener("change", selecionarEnderecoSalvo);
+        const principal = enderecosCliente.find(item => item.principal);
+        if (principal && !document.getElementById("endereco").value
+                && !document.getElementById("ponto-referencia").value && !document.getElementById("bairro-entrega").value) {
+            seletor.value = String(principal.id);
+            selecionarEnderecoSalvo();
         }
     } catch (erro) {
         falhaContaCliente = true;
@@ -103,6 +113,23 @@ async function carregarDadosConta(bairrosCarregados) {
         document.getElementById("aviso-conta-cliente").textContent =
             "Não foi possível verificar sua conta. Atualize a página antes de enviar o pedido.";
     }
+}
+
+function selecionarEnderecoSalvo() {
+    const endereco = enderecosCliente.find(item => String(item.id) === document.getElementById("endereco-salvo").value);
+    document.getElementById("endereco").value = endereco ? endereco.endereco : "";
+    document.getElementById("ponto-referencia").value = endereco ? (endereco.referencia || "") : "";
+    const select = document.getElementById("bairro-entrega");
+    const opcao = endereco && Array.from(select.options).find(item => item.value.split("|")[0] === endereco.bairro);
+    select.value = opcao ? opcao.value : "";
+    if (opcao) atualizarTaxaEntrega(select.value);
+    else {
+        taxaEntregaSelecionada = 0;
+        bairroTextoSelecionado = "";
+        atualizarResumoFinanceiroTela();
+    }
+    document.getElementById("aviso-endereco-salvo").textContent = !endereco || opcao ? "" :
+        "O bairro deste endereço não está disponível. Selecione um bairro atendido.";
 }
 
 async function salvarDadosDaConta(nome, telefone, endereco, bairro, referencia, retirada) {
@@ -120,6 +147,18 @@ async function salvarDadosDaConta(nome, telefone, endereco, bairro, referencia, 
     });
     if (!resposta.ok) throw new Error("Não foi possível salvar seus dados. Entre novamente na conta e tente outra vez.");
     perfilCliente = await resposta.json();
+    const referenciaLimpa = (referencia || "").trim();
+    if (!retirada && !enderecosCliente.some(item => item.endereco === endereco.trim()
+            && item.bairro === bairro.trim() && (item.referencia || "") === referenciaLimpa)) {
+        const respostaEndereco = await fetch(`${URL_API_BACKEND}/api/conta/enderecos`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-Conta-Cliente": "1" },
+            body: JSON.stringify({ apelido: "Endereço do pedido", endereco: endereco.trim(), bairro: bairro.trim(),
+                referencia: referenciaLimpa, principal: enderecosCliente.length === 0 })
+        });
+        if (!respostaEndereco.ok) throw new Error("Não foi possível salvar o endereço. Tente novamente.");
+        enderecosCliente.push(await respostaEndereco.json());
+    }
 }
 
 async function prepararCategoriasCarrinho() {

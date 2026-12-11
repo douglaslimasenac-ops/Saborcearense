@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="light">
     <meta name="theme-color" content="#faf6ee">
     <title>Sabor Cearense - Cardápio</title>
-    <link rel="stylesheet" href="style.css?v=7">
+    <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 
@@ -16,7 +16,7 @@
     <nav class="topo-cardapio" aria-label="Navegação principal">
         <span class="marca-cardapio">🌵 Sabor Cearense</span>
         <div class="topo-acoes">
-            <a class="link-conta" href="conta.html">👤 Entrar ou criar conta</a>
+            <a class="link-conta" href="conta.html" aria-label="Minha conta: entrar ou criar conta">👤 Minha conta</a>
             <button type="button" class="botao-busca" onclick="alternarBusca()" aria-label="Buscar no cardápio" aria-expanded="false" aria-controls="busca-cardapio">🔍</button>
             <button type="button" class="botao-compartilhar-site" onclick="compartilharSite()" aria-label="Compartilhar endereço do site" title="Compartilhar site">
                 <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
@@ -55,6 +55,7 @@
     </div>
 
     <section class="info-operacional" aria-label="Informações de atendimento">
+        <a id="link-pedidos-conta" class="link-pedidos-conta" href="acompanhar.html" hidden>Ver meus pedidos →</a>
         <button type="button" id="open-tracking-btn" class="botao-rastreio" onclick="abrirAbaRastreioOculta()">
             <span class="botao-rastreio-icone">🔍</span>
             <span><strong>Já fez um pedido?</strong><small>Acompanhe sua entrega em tempo real</small></span>
@@ -62,12 +63,13 @@
         </button>
     </section>
 
+    <p id="aviso-produto-conta" role="status" hidden>Este prato não está disponível no cardápio de hoje.</p>
     <!-- ABAS DE NAVEGAÇÃO -->
     <div class="abas-navegacao" style="display: flex; justify-content: space-between; gap: 8px; margin: 15px 0; overflow-x: auto; padding-bottom: 5px;">
-        <button class="btn-aba ativo" onclick="alternarAba('PRATOS_DO_DIA')">🍽️ Pratos do Dia</button>
-        <button class="btn-aba" onclick="alternarAba('PRINCIPAIS')">📌 Principais</button>
-        <button class="btn-aba" onclick="alternarAba('SOBREMESA')">🍪 Sobremesa</button>
-        <button class="btn-aba" onclick="alternarAba('BEBIDA')">🥤 Bebida</button>
+        <button class="btn-aba ativo" data-aba="PRATOS_DO_DIA" onclick="alternarAba('PRATOS_DO_DIA')">🍽️ Pratos do Dia</button>
+        <button class="btn-aba" data-aba="PRINCIPAIS" onclick="alternarAba('PRINCIPAIS')">📌 Principais</button>
+        <button class="btn-aba" data-aba="SOBREMESA" onclick="alternarAba('SOBREMESA')">🍪 Sobremesa</button>
+        <button class="btn-aba" data-aba="BEBIDA" onclick="alternarAba('BEBIDA')">🥤 Bebida</button>
     </div>
 
     <!-- CONTEÚDO PRINCIPAL DO CARDÁPIO -->
@@ -190,7 +192,7 @@
 
     <!-- SCRIPTS DE LOGICA -->
     <script src="ordenar-itens.js"></script>
-    <script src="index.js?v=9"></script>
+    <script src="index.js?v=11"></script>
     <script src="chat-widget.js"></script>
     <!-- INTERCEPTADOR DE ACOMPANHAMENTOS DO SABOR CEARENSE -->
 <!-- SISTEMA AUTOMÁTICO DE ACAMPONHAMENTOS E SACOLA DO SABOR CEARENSE -->
