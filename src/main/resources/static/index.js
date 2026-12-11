@@ -43,9 +43,25 @@
         document.addEventListener("DOMContentLoaded", () => {
             carregarCardapio();
             verificarHorarioFuncionamento();
+            carregarPerfilNoCardapio();
             if (verificandoModoAdmin) verificarModoAdmin();
             setInterval(verificarHorarioFuncionamento, 30000);
         });
+        async function carregarPerfilNoCardapio() {
+            const link = document.querySelector(".link-conta");
+            try {
+                const resposta = await fetch(URL_BACKEND + "/api/conta/perfil", { cache: "no-store" });
+                if (resposta.status === 401) return;
+                if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+                const perfil = await resposta.json();
+                const nome = typeof perfil.nome === "string" ? perfil.nome.trim().split(/\s+/)[0] : "";
+                const primeiroNome = nome.length > 18 ? nome.slice(0, 18) + "…" : nome;
+                link.textContent = primeiroNome ? `👤 Olá, ${primeiroNome}` : "👤 Minha conta";
+            } catch (erro) {
+                console.error("Não foi possível carregar o perfil no cardápio:", erro);
+                link.textContent = "👤 Minha conta";
+            }
+        }
         const DIAS_SEMANA = ["DOMINGO", "SEGUNDA", "TERCA", "QUARTA", "QUINTA", "SEXTA", "SABADO"];
         function escaparDescricao(valor) {
             return String(valor || "").replace(/[&<>"']/g, caractere =>

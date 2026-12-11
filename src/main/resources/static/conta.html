@@ -7,61 +7,189 @@
     <meta name="theme-color" content="#faf6ee">
     <title>Minha conta - Sabor Cearense</title>
     <style>
-        :root { color-scheme: only light; font-family: 'Segoe UI', sans-serif; color: #29231d; background: #faf6ee; }
+        :root { color-scheme: only light; font-family: 'Segoe UI', sans-serif; color: #30271f; background: #faf7f1; }
         * { box-sizing: border-box; }
-        body { margin: 0; padding: 20px; }
-        main { max-width: 720px; margin: auto; }
-        section { background: white; border: 1px solid #eadbc5; border-radius: 14px; padding: 20px; margin: 18px 0; }
-        h1, h2 { color: #74420f; }
-        label { display: block; font-weight: 600; margin-top: 12px; }
-        input, select { display: block; width: 100%; padding: 11px; margin-top: 5px; border: 1px solid #b6a48b; border-radius: 7px; font: inherit; }
-        button { padding: 10px 14px; margin: 12px 8px 0 0; border: 0; border-radius: 7px; background: #d98b22; color: #24170a; font: inherit; font-weight: 700; cursor: pointer; }
-        a { color: #79500e; }
-        .item { border-top: 1px solid #eadbc5; padding: 12px 0; }
-        .aviso { padding: 12px; border-radius: 8px; background: #fff3d3; }
+        body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 12% 0, #f8ead2, transparent 30rem), #faf7f1; }
+        a { color: #99540e; }
+        button, input, select { font: inherit; }
+        button, a { -webkit-tap-highlight-color: transparent; }
+        :focus-visible { outline: 3px solid #b96c16; outline-offset: 3px; }
+        .topo { max-width: 1120px; margin: auto; padding: 24px 28px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+        .marca { color: #30271f; font-size: 1.05rem; font-weight: 800; text-decoration: none; white-space: nowrap; }
+        .voltar { color: #6d5e4d; font-size: .88rem; font-weight: 600; text-decoration: none; }
+        .voltar:hover, .link-texto:hover { text-decoration: underline; }
+        main { max-width: 1000px; margin: 36px auto 80px; padding: 0 24px; }
+        .acesso-layout { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1fr); overflow: hidden; border: 1px solid #eadfcf; border-radius: 24px; background: #fff; box-shadow: 0 24px 65px rgba(67, 45, 24, .10); }
+        .apresentacao { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 48px; padding: 46px; color: #fff8eb; background: linear-gradient(145deg, #423021, #211b17); }
+        .apresentacao .selo { display: inline-block; padding: 7px 11px; border: 1px solid rgba(255, 213, 152, .28); border-radius: 99px; color: #f2c578; font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+        .apresentacao h1 { margin: 22px 0 12px; color: #fffaf2; font-size: clamp(2rem, 3.4vw, 2.8rem); line-height: 1.08; letter-spacing: -.04em; }
+        .apresentacao p { max-width: 300px; margin: 0; color: #dfd1c0; font-size: .95rem; line-height: 1.6; }
+        .beneficios { display: grid; gap: 18px; margin: 0; padding: 0; list-style: none; }
+        .beneficios li { display: flex; align-items: center; gap: 12px; color: #f3e7d8; font-size: .88rem; }
+        .beneficio-icone { display: grid; width: 36px; height: 36px; flex: 0 0 36px; place-items: center; border-radius: 11px; background: rgba(255, 255, 255, .09); }
+        .painel { padding: 46px; }
+        .painel h2, #area-cliente h2 { margin: 0; color: #30271f; letter-spacing: -.03em; }
+        .painel h2 { font-size: 1.85rem; }
+        .painel-intro { margin: 8px 0 26px; color: #7a6c5e; font-size: .92rem; line-height: 1.5; }
+        label { display: block; margin-top: 18px; color: #493c30; font-size: .85rem; font-weight: 700; }
+        input, select { display: block; width: 100%; min-height: 48px; margin-top: 7px; padding: 12px 14px; border: 1px solid #ddd0bf; border-radius: 10px; background: #fffdfa; color: #30271f; }
+        input::placeholder { color: #a59889; }
+        input:focus, select:focus { border-color: #bf791e; outline: 3px solid rgba(217, 144, 36, .15); }
+        .campo-senha { position: relative; }
+        .campo-senha input { padding-right: 88px; }
+        .mostrar-senha { position: absolute; top: 50%; right: 12px; margin: 0; padding: 5px; transform: translateY(-50%); border: 0; background: transparent; color: #815115; font-size: .78rem; font-weight: 700; cursor: pointer; }
+        .senha-ajuda { display: block; margin-top: 7px; color: #817365; font-size: .76rem; line-height: 1.4; }
+        .auxiliar { margin: 12px 0 0; text-align: right; }
+        .link-texto { color: #99540e; font-size: .84rem; font-weight: 700; text-decoration: none; }
+        .botao-principal, #area-cliente button { border: 0; border-radius: 10px; background: #d99024; color: #251a0d; font-weight: 800; cursor: pointer; }
+        .botao-principal { display: block; width: 100%; min-height: 50px; margin-top: 24px; padding: 12px; }
+        .botao-principal:hover, #area-cliente button:hover { background: #e4a13b; }
+        button:disabled { opacity: .6; cursor: wait; }
+        .trocar-tela { margin: 24px 0 0; padding-top: 22px; border-top: 1px solid #f0e9df; color: #776a5d; font-size: .88rem; text-align: center; }
+        .continuar { display: block; margin: 20px auto 0; padding: 5px; border: 0; background: transparent; color: #74675a; font-size: .82rem; cursor: pointer; }
+        .aviso-cadastro { margin: 18px 0 0; padding: 12px 14px; border-radius: 10px; background: #fff6e6; color: #76501d; font-size: .78rem; line-height: 1.45; }
+        .aviso { position: sticky; top: 8px; z-index: 5; margin: 0 0 16px; padding: 14px 16px; border: 1px solid #ecd7b2; border-radius: 10px; background: #fff5df; color: #6f481b; }
+        #confirmacao { max-width: 500px; margin: auto; border: 1px solid #eadfcf; border-radius: 20px; background: #fff; box-shadow: 0 20px 55px rgba(67, 45, 24, .08); }
+        #area-cliente { max-width: 720px; margin: auto; }
+        #area-cliente section { margin-bottom: 16px; padding: 25px; border: 1px solid #eadfcf; border-radius: 16px; background: #fff; }
+        #area-cliente section > p { color: #776a5d; line-height: 1.5; }
+        #area-cliente button { margin: 12px 8px 0 0; padding: 10px 14px; }
+        #area-cliente .item { padding: 14px 0; border-top: 1px solid #f0e9df; }
+        #area-cliente .boas-vindas-cliente { padding: 30px; border: 0; background: linear-gradient(135deg, #413021, #211b17); color: #fff8eb; }
+        .boas-vindas-cliente .etiqueta { margin: 0 0 8px; color: #eabf7e; font-size: .73rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+        .boas-vindas-cliente h1 { margin: 0; color: #fff8eb; font-size: 1.8rem; letter-spacing: -.03em; overflow-wrap: anywhere; }
+        #area-cliente .boas-vindas-cliente > p { color: #e8dccd; }
+        .atalhos-conta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 20px; }
+        .atalhos-conta a { padding: 13px; border: 1px solid rgba(255,255,255,.16); border-radius: 11px; background: rgba(255,255,255,.08); color: #fff8eb; font-size: .8rem; font-weight: 700; text-decoration: none; }
+        .atalhos-conta strong { display: block; margin-bottom: 4px; color: #f0c077; font-size: 1.1rem; }
+        .atalhos-conta a:hover { background: rgba(255,255,255,.15); }
+        @media (max-width: 700px) {
+            .topo { padding: 20px; }
+            main { margin-top: 12px; padding: 0 16px; }
+            .acesso-layout { grid-template-columns: 1fr; border-radius: 20px; }
+            .apresentacao { gap: 0; padding: 28px; }
+            .apresentacao h1 { margin-top: 14px; font-size: 1.7rem; }
+            .apresentacao p { max-width: none; font-size: .85rem; }
+            .beneficios { display: none; }
+            .painel { padding: 28px; }
+            .painel h2 { font-size: 1.55rem; }
+            #area-cliente .boas-vindas-cliente { padding: 24px; }
+            .atalhos-conta { gap: 6px; }
+            .atalhos-conta a { padding: 10px 8px; font-size: .72rem; }
+        }
+        @media (max-width: 360px) {
+            .topo { padding: 18px 16px; }
+            .marca, .voltar { font-size: .8rem; }
+            .painel, .apresentacao { padding: 22px; }
+        }
         [hidden] { display: none !important; }
     </style>
 </head>
 <body>
+<header class="topo">
+    <a class="marca" href="index.html">🌵 Sabor Cearense</a>
+    <a class="voltar" href="index.html">← Voltar ao cardápio</a>
+</header>
 <main>
-    <a href="index.html">← Voltar ao cardápio</a>
-    <h1>Minha conta</h1>
     <p id="mensagem" class="aviso" role="status" hidden></p>
 
-    <section id="acesso" hidden>
-        <h2>Entrar</h2>
-        <form id="form-login">
-            <label>E-mail <input name="email" type="email" maxlength="254" autocomplete="email" required></label>
-            <label>Senha <input name="senha" type="password" autocomplete="current-password" required></label>
-            <button type="submit">Entrar</button>
-        </form>
-        <h2>Criar conta</h2>
-        <p>O e-mail não será confirmado por enquanto. Guarde sua senha: a recuperação não está disponível para contas criadas assim.</p>
-        <form id="form-cadastro">
-            <label>E-mail <input name="email" type="email" maxlength="254" autocomplete="email" required></label>
-            <label>Senha <input name="senha" type="password" minlength="8" autocomplete="new-password" required></label>
-            <label>Repita a senha <input name="repeticao" type="password" minlength="8" autocomplete="new-password" required></label>
-            <button type="submit">Criar conta</button>
-        </form>
-        <h2>Esqueci minha senha</h2>
-        <form id="form-recuperar">
-            <label>E-mail <input name="email" type="email" maxlength="254" autocomplete="email" required></label>
-            <button type="submit">Enviar link</button>
-        </form>
-        <button type="button" id="limpar-sessao">Continuar sem conta</button>
-    </section>
+    <div id="acesso" class="acesso-layout" hidden>
+        <aside class="apresentacao">
+            <div>
+                <span class="selo">Sabor Cearense</span>
+                <h1>Seu sabor favorito, mais perto de você.</h1>
+                <p>Uma conta para guardar seus dados e facilitar seus próximos pedidos.</p>
+            </div>
+            <ul class="beneficios">
+                <li><span class="beneficio-icone" aria-hidden="true">⌂</span> Seus dados de entrega à mão</li>
+                <li><span class="beneficio-icone" aria-hidden="true">◷</span> Histórico dos seus pedidos</li>
+                <li><span class="beneficio-icone" aria-hidden="true">♡</span> Seus pratos favoritos em um só lugar</li>
+            </ul>
+        </aside>
+        <section id="tela-entrar" class="painel" hidden>
+            <h2>Que bom ter você aqui!</h2>
+            <p class="painel-intro">Entre na sua conta para continuar.</p>
+            <form id="form-login">
+                <label for="login-email">E-mail</label>
+                <input id="login-email" name="email" type="email" maxlength="254" autocomplete="email" placeholder="voce@exemplo.com" required>
+                <label for="login-senha">Senha</label>
+                <div class="campo-senha">
+                    <input id="login-senha" name="senha" type="password" autocomplete="current-password" placeholder="Digite sua senha" required>
+                    <button class="mostrar-senha" type="button" data-mostrar-senha="login-senha" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button>
+                </div>
+                <p class="auxiliar"><a class="link-texto" href="?tela=recuperar">Esqueci minha senha</a></p>
+                <button class="botao-principal" type="submit">Entrar na minha conta →</button>
+            </form>
+            <p class="trocar-tela">Ainda não tem uma conta? <a class="link-texto" href="?tela=cadastro">Criar minha conta</a></p>
+            <button class="continuar" type="button" id="limpar-sessao">Continuar sem conta</button>
+        </section>
+        <section id="tela-cadastro" class="painel" hidden>
+            <h2>Crie sua conta</h2>
+            <p class="painel-intro">É rapidinho. Comece com seu e-mail e uma senha.</p>
+            <form id="form-cadastro">
+                <label for="cadastro-email">E-mail</label>
+                <input id="cadastro-email" name="email" type="email" maxlength="254" autocomplete="email" placeholder="voce@exemplo.com" required>
+                <label for="cadastro-senha">Crie uma senha</label>
+                <div class="campo-senha">
+                    <input id="cadastro-senha" name="senha" type="password" minlength="8" autocomplete="new-password" aria-describedby="senha-ajuda" placeholder="Pelo menos 8 caracteres" required>
+                    <button class="mostrar-senha" type="button" data-mostrar-senha="cadastro-senha" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button>
+                </div>
+                <small id="senha-ajuda" class="senha-ajuda">Use pelo menos 8 caracteres.</small>
+                <label for="cadastro-repeticao">Confirme sua senha</label>
+                <div class="campo-senha">
+                    <input id="cadastro-repeticao" name="repeticao" type="password" minlength="8" autocomplete="new-password" placeholder="Digite a senha novamente" required>
+                    <button class="mostrar-senha" type="button" data-mostrar-senha="cadastro-repeticao" aria-label="Mostrar confirmação de senha" aria-pressed="false">Mostrar</button>
+                </div>
+                <p class="aviso-cadastro">Por enquanto, o e-mail não será confirmado. Guarde sua senha: a recuperação não está disponível para contas criadas assim.</p>
+                <button class="botao-principal" type="submit">Criar minha conta →</button>
+            </form>
+            <p class="trocar-tela">Já tem uma conta? <a class="link-texto" href="?tela=entrar">Entrar</a></p>
+        </section>
+        <section id="tela-recuperar" class="painel" hidden>
+            <h2>Recuperar senha</h2>
+            <p class="painel-intro">A recuperação por e-mail depende da configuração do serviço e não está disponível para contas criadas sem confirmação.</p>
+            <form id="form-recuperar">
+                <label for="recuperar-email">E-mail</label>
+                <input id="recuperar-email" name="email" type="email" maxlength="254" autocomplete="email" placeholder="voce@exemplo.com" required>
+                <button class="botao-principal" type="submit">Enviar link de recuperação →</button>
+            </form>
+            <p class="trocar-tela"><a class="link-texto" href="?tela=entrar">← Voltar para entrar</a></p>
+        </section>
+    </div>
 
-    <section id="confirmacao" hidden>
+    <section id="confirmacao" class="painel" hidden>
         <h2 id="titulo-confirmacao"></h2>
+        <p class="painel-intro">Escolha uma senha para acessar sua conta.</p>
         <form id="form-senha">
-            <label>Nova senha <input name="senha" type="password" minlength="8" autocomplete="new-password" required></label>
-            <label>Repita a senha <input name="repeticao" type="password" minlength="8" autocomplete="new-password" required></label>
-            <button type="submit">Salvar senha</button>
+            <label for="nova-senha">Nova senha</label>
+            <div class="campo-senha">
+                <input id="nova-senha" name="senha" type="password" minlength="8" autocomplete="new-password" required>
+                <button class="mostrar-senha" type="button" data-mostrar-senha="nova-senha" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button>
+            </div>
+            <label for="nova-repeticao">Repita a senha</label>
+            <div class="campo-senha">
+                <input id="nova-repeticao" name="repeticao" type="password" minlength="8" autocomplete="new-password" required>
+                <button class="mostrar-senha" type="button" data-mostrar-senha="nova-repeticao" aria-label="Mostrar confirmação de senha" aria-pressed="false">Mostrar</button>
+            </div>
+            <button class="botao-principal" type="submit">Salvar senha →</button>
         </form>
     </section>
 
     <div id="area-cliente" hidden>
-        <section>
+        <section class="boas-vindas-cliente">
+            <p class="etiqueta">Minha conta</p>
+            <h1 id="saudacao-cliente">Olá!</h1>
+            <p id="resumo-perfil">Seus dados e pedidos em um só lugar.</p>
+            <nav class="atalhos-conta" aria-label="Atalhos da minha conta">
+                <a href="#secao-pedidos"><strong id="total-pedidos">—</strong>Meus pedidos</a>
+                <a href="#secao-favoritos"><strong id="total-favoritos">—</strong>Favoritos</a>
+                <a href="#secao-dados"><strong>✎</strong>Meus dados</a>
+            </nav>
+        </section>
+        <section id="secao-pedidos"><h2>Meus pedidos</h2><p>Pedidos feitos enquanto você estiver conectado aparecem aqui.</p><div id="pedidos"></div></section>
+        <section id="secao-favoritos"><h2>Favoritos</h2><div id="favoritos"></div></section>
+        <section><h2>Sugestões para você</h2><p>Baseadas nas categorias dos seus favoritos.</p><div id="sugestoes"></div></section>
+        <section id="secao-dados">
             <h2>Seus dados</h2>
             <p id="email-cliente"></p>
             <form id="form-perfil">
@@ -74,12 +202,9 @@
             </form>
             <button type="button" id="sair">Sair da conta</button>
         </section>
-        <section><h2>Meus pedidos</h2><p>Pedidos feitos enquanto você estiver conectado aparecem aqui.</p><div id="pedidos"></div></section>
-        <section><h2>Favoritos</h2><div id="favoritos"></div></section>
-        <section><h2>Sugestões para você</h2><p>Baseadas nas categorias dos seus favoritos.</p><div id="sugestoes"></div></section>
         <section><h2>Escolher favoritos</h2><div id="catalogo"></div></section>
     </div>
 </main>
-<script src="conta.js?v=2"></script>
+<script src="conta.js?v=3"></script>
 </body>
 </html>

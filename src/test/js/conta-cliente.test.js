@@ -8,7 +8,7 @@ function ler(nome) {
     return fs.readFileSync(path.join(__dirname, "../../main/resources/static", nome), "utf8");
 }
 
-function paginaConta(fragmento, chamadas) {
+function paginaConta(fragmento, chamadas, busca = "") {
     const campos = {};
     function campo(id) {
         if (!campos[id]) campos[id] = {
@@ -20,11 +20,12 @@ function paginaConta(fragmento, chamadas) {
         return campos[id];
     }
     let urlLimpa;
+    const localizacao = { hash: fragmento, search: busca, pathname: "/conta.html" };
     const contexto = {
-        document: { getElementById: campo },
-        location: { hash: fragmento, pathname: "/conta.html" },
+        document: { getElementById: campo, querySelectorAll: () => [] },
+        location: localizacao,
         history: { replaceState(_estado, _titulo, url) { urlLimpa = url; } },
-        URLSearchParams,
+        URLSearchParams, TextEncoder,
         FormData: class { constructor(form) { this.form = form; } get(nome) { return this.form.values[nome]; } },
         fetch: async (url, opcoes) => {
             chamadas.push({ url, opcoes });
@@ -34,17 +35,93 @@ function paginaConta(fragmento, chamadas) {
         console
     };
     vm.runInNewContext(ler("conta.js"), contexto);
-    return { campos, urlLimpa };
+    return { campos, urlLimpa, localizacao };
 }
 
 test("cadastro envia e-mail e senha sem solicitar confirmação por e-mail", async () => {
     const chamadas = [];
-    const { campos } = paginaConta("", chamadas);
+    const { campos } = paginaConta("", chamadas, "?tela=cadastro");
+    assert.equal(campos["tela-cadastro"].hidden, false);
+    assert.equal(campos["tela-entrar"].hidden, true);
     campos["form-cadastro"].values = { email: "cliente@example.test", senha: "minha-senha", repeticao: "minha-senha" };
     await campos["form-cadastro"].eventos.submit({ preventDefault() {} });
     const envio = chamadas.find(chamada => chamada.url === "/api/conta/auth/cadastro");
     assert.deepEqual(JSON.parse(envio.opcoes.body), { email: "cliente@example.test", senha: "minha-senha" });
     assert.match(campos.mensagem.textContent, /Conta criada/);
+    assert.equal(campos["tela-entrar"].hidden, false);
+    assert.equal(campos["tela-cadastro"].hidden, true);
+    assert.equal(campos["login-email"].value, "cliente@example.test");
+});
+
+test("login e recuperação abrem em telas separadas", () => {
+    const entrar = paginaConta("", []);
+    assert.equal(entrar.campos["tela-entrar"].hidden, false);
+    assert.equal(entrar.campos["tela-cadastro"].hidden, true);
+    assert.equal(entrar.campos["tela-recuperar"].hidden, true);
+    const recuperar = paginaConta("", [], "?tela=recuperar");
+    assert.equal(recuperar.campos["tela-entrar"].hidden, true);
+    assert.equal(recuperar.campos["tela-recuperar"].hidden, false);
+});
+
+test("controle de senha alterna visibilidade e estado acessível", () => {
+    const codigo = ler("conta.js");
+    const trecho = codigo.slice(codigo.indexOf('document.querySelectorAll("[data-mostrar-senha]")'),
+        codigo.indexOf("function validarSenhas("));
+    const campo = { type: "password" };
+    const atributos = {};
+    const botao = {
+        dataset: { mostrarSenha: "senha" },
+        addEventListener(_tipo, funcao) { this.clicar = funcao; },
+        setAttribute(nome, valor) { atributos[nome] = valor; }
+    };
+    const contexto = { document: { querySelectorAll: () => [botao], getElementById: () => campo } };
+    vm.runInNewContext(trecho, contexto);
+    botao.clicar();
+    assert.equal(campo.type, "text");
+    assert.equal(atributos["aria-pressed"], "true");
+    botao.clicar();
+    assert.equal(campo.type, "password");
+    assert.equal(atributos["aria-pressed"], "false");
+});
+
+test("resumo da conta usa nome e favoritos reais e incentiva completar dados", () => {
+    const codigo = ler("conta.js");
+    const trecho = codigo.slice(codigo.indexOf("function atualizarResumoPerfil()"), codigo.indexOf("async function api("));
+    const elementos = {};
+    const contexto = {
+        perfilAtual: { nome: "Maria Silva", telefone: "", endereco: "", bairro: "", favoritos: [1, 2] },
+        document: { getElementById: id => elementos[id] || (elementos[id] = {}) }
+    };
+    vm.runInNewContext(trecho, contexto);
+    contexto.atualizarResumoPerfil();
+    assert.equal(elementos["saudacao-cliente"].textContent, "Olá, Maria!");
+    assert.equal(elementos["total-favoritos"].textContent, 2);
+    assert.match(elementos["resumo-perfil"].textContent, /Complete seus dados/);
+    contexto.perfilAtual = { nome: "", favoritos: [], telefone: "", endereco: "", bairro: "" };
+    contexto.atualizarResumoPerfil();
+    assert.match(elementos["saudacao-cliente"].textContent, /^Olá!/);
+    assert.equal(elementos["total-favoritos"].textContent, 0);
+});
+
+test("cardápio mostra o primeiro nome somente para conta autenticada", async () => {
+    const codigo = ler("index.js");
+    const trecho = codigo.slice(codigo.indexOf("async function carregarPerfilNoCardapio()"),
+        codigo.indexOf("const DIAS_SEMANA"));
+    const link = { textContent: "👤 Entrar ou criar conta" };
+    let resposta = { status: 401 };
+    const contexto = {
+        URL_BACKEND: "", document: { querySelector: () => link },
+        fetch: async () => resposta, console
+    };
+    vm.runInNewContext(trecho, contexto);
+    await contexto.carregarPerfilNoCardapio();
+    assert.equal(link.textContent, "👤 Entrar ou criar conta");
+    resposta = { status: 200, ok: true, json: async () => ({ nome: "Maria Silva" }) };
+    await contexto.carregarPerfilNoCardapio();
+    assert.equal(link.textContent, "👤 Olá, Maria");
+    resposta = { status: 200, ok: true, json: async () => ({ nome: "" }) };
+    await contexto.carregarPerfilNoCardapio();
+    assert.equal(link.textContent, "👤 Minha conta");
 });
 
 test("cadastro não envia senhas diferentes", async () => {
@@ -54,6 +131,23 @@ test("cadastro não envia senhas diferentes", async () => {
     await campos["form-cadastro"].eventos.submit({ preventDefault() {} });
     assert.equal(chamadas.some(chamada => chamada.url === "/api/conta/auth/cadastro"), false);
     assert.match(campos.mensagem.textContent, /não coincidem/);
+});
+
+test("cadastro informa senhas que excedem o limite de bytes", async () => {
+    const chamadas = [];
+    const { campos } = paginaConta("", chamadas, "?tela=cadastro");
+    campos["form-cadastro"].values = { email: "cliente@example.test", senha: "á".repeat(37), repeticao: "á".repeat(37) };
+    await campos["form-cadastro"].eventos.submit({ preventDefault() {} });
+    assert.equal(chamadas.some(chamada => chamada.url === "/api/conta/auth/cadastro"), false);
+    assert.match(campos.mensagem.textContent, /72 bytes/);
+});
+
+test("continuar sem conta limpa a sessão e retorna ao cardápio", async () => {
+    const chamadas = [];
+    const { campos, localizacao } = paginaConta("", chamadas);
+    await campos["limpar-sessao"].eventos.click();
+    assert.equal(chamadas.some(chamada => chamada.url === "/api/conta/sair"), true);
+    assert.equal(localizacao.href, "index.html");
 });
 
 test("confirmação remove o token da barra e envia a senha escolhida pelo titular", async () => {

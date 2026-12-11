@@ -7,9 +7,46 @@ const areaConfirmacao = document.getElementById("confirmacao");
 let perfilAtual = null;
 let catalogo = [];
 
+function mostrarTelaAcesso(tela) {
+    for (const nome of ["entrar", "cadastro", "recuperar"]) {
+        document.getElementById(`tela-${nome}`).hidden = nome !== tela;
+    }
+}
+
+const telaSolicitada = new URLSearchParams(location.search).get("tela");
+mostrarTelaAcesso(["cadastro", "recuperar"].includes(telaSolicitada) ? telaSolicitada : "entrar");
+
+document.querySelectorAll("[data-mostrar-senha]").forEach(botao => {
+    botao.addEventListener("click", () => {
+        const campo = document.getElementById(botao.dataset.mostrarSenha);
+        const mostrar = campo.type === "password";
+        campo.type = mostrar ? "text" : "password";
+        botao.textContent = mostrar ? "Ocultar" : "Mostrar";
+        botao.setAttribute("aria-label", mostrar ? "Ocultar senha" : "Mostrar senha");
+        botao.setAttribute("aria-pressed", String(mostrar));
+    });
+});
+
+function validarSenhas(dados) {
+    const senha = dados.get("senha");
+    if (senha !== dados.get("repeticao")) throw new Error("As senhas não coincidem.");
+    if (typeof senha !== "string" || senha.length < 8 || new TextEncoder().encode(senha).length > 72) {
+        throw new Error("A senha deve ter pelo menos 8 caracteres e no máximo 72 bytes.");
+    }
+}
+
 function avisar(texto) {
     mensagem.textContent = texto;
     mensagem.hidden = false;
+}
+
+function atualizarResumoPerfil() {
+    const nome = (perfilAtual.nome || "").trim().split(/\s+/)[0];
+    document.getElementById("saudacao-cliente").textContent = nome ? `Olá, ${nome}!` : "Olá! Que bom ter você aqui.";
+    document.getElementById("resumo-perfil").textContent = perfilAtual.nome && perfilAtual.telefone && perfilAtual.endereco && perfilAtual.bairro
+        ? "Seus dados e pedidos em um só lugar."
+        : "Complete seus dados para agilizar seus próximos pedidos.";
+    document.getElementById("total-favoritos").textContent = perfilAtual.favoritos.length;
 }
 
 async function api(url, opcoes = {}) {
@@ -19,7 +56,8 @@ async function api(url, opcoes = {}) {
             ...(opcoes.method && opcoes.method !== "GET" ? { "X-Conta-Cliente": "1" } : {}), ...opcoes.headers }
     });
     if (!resposta.ok) {
-        const erro = new Error(resposta.status === 401 ? "Entre novamente na sua conta."
+        const erro = new Error(resposta.status === 401 ? (url === "/api/conta/auth/login"
+            ? "E-mail ou senha incorretos." : "Entre novamente na sua conta.")
             : resposta.status === 409 ? "Este e-mail já está cadastrado. Entre na sua conta."
             : resposta.status === 503 ? "Serviço temporariamente indisponível. Tente novamente mais tarde."
             : "Não foi possível concluir a operação. Confira os dados e tente novamente.");
@@ -34,7 +72,10 @@ function registrarFormulario(id, funcao) {
     formulario.addEventListener("submit", async evento => {
         evento.preventDefault();
         const botao = formulario.querySelector('button[type="submit"]');
+        if (botao.disabled) return;
+        const textoOriginal = botao.textContent;
         botao.disabled = true;
+        botao.textContent = "Aguarde...";
         try {
             await funcao(new FormData(formulario));
         } catch (erro) {
@@ -42,6 +83,7 @@ function registrarFormulario(id, funcao) {
             avisar(erro.message);
         } finally {
             botao.disabled = false;
+            botao.textContent = textoOriginal;
         }
     });
 }
@@ -55,10 +97,13 @@ registrarFormulario("form-login", async dados => {
 });
 
 registrarFormulario("form-cadastro", async dados => {
-    if (dados.get("senha") !== dados.get("repeticao")) throw new Error("As senhas não coincidem.");
+    validarSenhas(dados);
     await api("/api/conta/auth/cadastro", { method: "POST",
         body: JSON.stringify({ email: dados.get("email"), senha: dados.get("senha") }) });
     document.getElementById("form-cadastro").reset();
+    document.getElementById("login-email").value = dados.get("email");
+    mostrarTelaAcesso("entrar");
+    history.replaceState(null, "", location.pathname);
     avisar("Conta criada. Entre com seu e-mail e sua senha.");
 });
 
@@ -78,11 +123,12 @@ if (acaoToken) {
 }
 
 registrarFormulario("form-senha", async dados => {
-    if (dados.get("senha") !== dados.get("repeticao")) throw new Error("As senhas não coincidem.");
+    validarSenhas(dados);
     await api(`/api/conta/auth/${acaoToken}`, { method: "POST",
         body: JSON.stringify({ token: tokenLink, senha: dados.get("senha") }) });
     areaConfirmacao.hidden = true;
     areaAcesso.hidden = false;
+    mostrarTelaAcesso("entrar");
     document.getElementById("form-senha").reset();
     avisar("Senha salva. Entre com seu e-mail e sua nova senha.");
 });
@@ -91,23 +137,30 @@ registrarFormulario("form-perfil", async dados => {
     const perfil = Object.fromEntries(["nome", "telefone", "endereco", "bairro", "referencia"]
         .map(campo => [campo, dados.get(campo)]));
     perfilAtual = await api("/api/conta/perfil", { method: "PUT", body: JSON.stringify(perfil) });
+    atualizarResumoPerfil();
     avisar("Seus dados foram salvos.");
 });
 
-async function sair() {
+async function sair(voltarAoCardapio = false) {
     try {
         await api("/api/conta/sair", { method: "POST" });
         perfilAtual = null;
         areaCliente.hidden = true;
         areaAcesso.hidden = false;
+        if (voltarAoCardapio) {
+            location.href = "index.html";
+            return;
+        }
+        mostrarTelaAcesso("entrar");
+        history.replaceState(null, "", location.pathname);
         avisar("Você saiu da conta.");
     } catch (erro) {
         console.error("Não foi possível sair:", erro);
         avisar(erro.message);
     }
 }
-document.getElementById("sair").addEventListener("click", sair);
-document.getElementById("limpar-sessao").addEventListener("click", sair);
+document.getElementById("sair").addEventListener("click", () => sair());
+document.getElementById("limpar-sessao").addEventListener("click", () => sair(true));
 
 function criarTexto(elemento, tag, texto) {
     const filho = document.createElement(tag);
@@ -136,6 +189,7 @@ function mostrarProdutos(id, produtos, permitirFavoritar) {
                 botao.disabled = true;
                 try {
                     perfilAtual = await api(`/api/conta/favoritos/${produto.id}`, { method: favorito ? "DELETE" : "PUT" });
+                    atualizarResumoPerfil();
                     await carregarProdutos();
                 } catch (erro) {
                     console.error("Não foi possível atualizar o favorito:", erro);
@@ -194,6 +248,7 @@ async function repetirPedido(pedido) {
 
 async function carregarPedidos() {
     const pedidos = await api("/api/conta/pedidos");
+    document.getElementById("total-pedidos").textContent = pedidos.length;
     const lista = document.getElementById("pedidos");
     lista.replaceChildren();
     if (!pedidos.length) criarTexto(lista, "p", "Você ainda não fez pedidos com esta conta.");
@@ -228,6 +283,7 @@ async function carregarConta() {
     perfilAtual = await api("/api/conta/perfil");
     areaAcesso.hidden = true;
     areaCliente.hidden = false;
+    atualizarResumoPerfil();
     document.getElementById("email-cliente").textContent = perfilAtual.email;
     const form = document.getElementById("form-perfil");
     for (const campo of ["nome", "telefone", "endereco", "referencia"]) form.elements[campo].value = perfilAtual[campo] || "";
