@@ -2,6 +2,7 @@
    1. CONFIGURAÇÃO DE CORES, PALETA CREME E VARIÁVEIS GERAIS
    ========================================================================== */
 :root {
+    color-scheme: only light;
     --primary: #f5a623;        /* Laranja/Dourado oficial dos botões e badges */
     --dark: #141414;           /* Fundo fosco escuro das faixas de categoria */
     --bg-creme: #faf6ee;       /* O tom creme exato de fundo da tela */

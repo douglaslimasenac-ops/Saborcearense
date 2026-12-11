@@ -1,5 +1,6 @@
 package com.saborcearense.controller;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -14,6 +15,16 @@ import org.springframework.test.web.servlet.MockMvc;
 @AutoConfigureMockMvc
 class PwaAdminTest {
     @Autowired private MockMvc mvc;
+
+    @Test
+    void paginasSolicitamTemaClaroNoCelular() throws Exception {
+        for (String pagina : new String[] {"/index.html", "/carrinho.html", "/acompanhar.html", "/admin.html", "/admin-offline.html"}) {
+            mvc.perform(get(pagina)).andExpect(status().isOk())
+                    .andExpect(content().string(containsString("name=\"color-scheme\" content=\"light\"")));
+        }
+        mvc.perform(get("/style.css")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("color-scheme: only light")));
+    }
 
     @Test
     void recursosDoAplicativoSaoServidosPeloSpring() throws Exception {
