@@ -186,6 +186,7 @@ test("checkout impede envio quando o restaurante é fechado manualmente", async 
         modoPedidoAdmin: false,
         preparacaoCategoriasCarrinho: Promise.resolve(),
         localStorage: { getItem: () => "token-admin" },
+        sessionStorage: { getItem: () => null },
         fetch: async url => {
             urls.push(url);
             return { ok: true, json: async () => ({ aberto: false, modo: "MANUAL" }) };
@@ -210,6 +211,7 @@ test("checkout respeita fechamento automático mesmo com sessão administrativa"
         modoPedidoAdmin: false,
         preparacaoCategoriasCarrinho: Promise.resolve(),
         localStorage: { getItem: () => "token-admin" },
+        sessionStorage: { getItem: () => null },
         fetch: async url => {
             urls.push(url);
             return { ok: true, json: async () => ({ aberto: false, modo: "AUTOMATICO" }) };
@@ -221,4 +223,19 @@ test("checkout respeita fechamento automático mesmo com sessão administrativa"
     await contexto.enviarPedido();
     assert.deepEqual(urls, ["/api/funcionamento"]);
     assert.match(alertas[0], /fechado/);
+});
+
+test("checkout impede novo pedido enquanto há pagamento online anterior", async () => {
+    const codigo = ler("carrinho.js");
+    const trecho = codigo.slice(codigo.indexOf("async function enviarPedido(e)"));
+    const alertas = [];
+    const contexto = {
+        envioEmAndamento: false,
+        modoPedidoAdmin: false,
+        sessionStorage: { getItem: chave => chave === "pedidoOnlineNumero" ? "1234" : null },
+        alert: mensagem => alertas.push(mensagem)
+    };
+    vm.runInNewContext(trecho, contexto);
+    await contexto.enviarPedido();
+    assert.match(alertas[0], /pagamento online anterior/);
 });

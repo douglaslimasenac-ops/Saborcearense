@@ -77,6 +77,17 @@ class FluxosAplicativoTest {
     }
 
     @Test
+    void rejeitaNovosPedidosComPagamentoOnline() throws Exception {
+        String online = PEDIDO.replace("\"formaPagamento\":\"Pix\"", "\"formaPagamento\":\" online \"");
+        mvc.perform(post("/api/pedidos").contentType(MediaType.APPLICATION_JSON).content(online))
+                .andExpect(status().isBadRequest());
+        MockMultipartFile parte = new MockMultipartFile("pedido", "", "application/json",
+                online.getBytes(StandardCharsets.UTF_8));
+        mvc.perform(multipart("/api/pedidos").file(parte))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void pedidoAdministrativoExigeAutenticacaoMesmoComRestauranteFechado() throws Exception {
         funcionamento.alterar(false);
         String token = login();

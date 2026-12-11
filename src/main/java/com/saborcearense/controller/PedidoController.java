@@ -35,7 +35,6 @@ import com.saborcearense.repository.PedidoRepository;
 import com.saborcearense.repository.ChatMensagemRepository;
 import com.saborcearense.service.FuncionamentoRestauranteService;
 import com.saborcearense.service.NovoPedidoNotificador;
-import com.saborcearense.service.PagBankService;
 import com.saborcearense.service.ValidacaoItensSeparadosService;
 import com.saborcearense.security.AdminTokenService;
 import org.springframework.transaction.annotation.Transactional;
@@ -66,9 +65,6 @@ public class PedidoController {
 
     @Autowired
     private ObjectMapper mapper;
-
-    @Autowired
-    private PagBankService pagBankService;
 
     @Autowired
     private NovoPedidoNotificador notificadorNovoPedido;
@@ -196,6 +192,9 @@ public class PedidoController {
    }
 
    private Pedido salvarNovoPedido(Pedido novoPedido) {
+      if ("Online".equalsIgnoreCase(novoPedido.getFormaPagamento().trim())) {
+          throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Pagamento online indisponível");
+      }
       validacaoItensSeparadosService.validar(novoPedido);
       // Campos de controle pertencem ao servidor, não ao navegador do cliente.
       novoPedido.setId(null);
@@ -207,17 +206,7 @@ public class PedidoController {
        novoPedido.setPixCopiaECola(null);
        novoPedido.setPagamentoReferencia(null);
        novoPedido.setPagamentoToken(null);
-       boolean pagamentoOnline = "Online".equalsIgnoreCase(novoPedido.getFormaPagamento());
-       if (pagamentoOnline) {
-           if (!pagBankService.habilitado()) {
-               throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Pagamento online indisponível");
-           }
-           novoPedido.setFormaPagamento("Online");
-           novoPedido.setStatus("AGUARDANDO_PAGAMENTO");
-           novoPedido.setPagamentoStatus("PENDENTE");
-           novoPedido.setPagamentoToken(java.util.UUID.randomUUID().toString());
-       }
-       novoPedido.setImpressaoPendente(impressaoAutomaticaHabilitada && !pagamentoOnline);
+       novoPedido.setImpressaoPendente(impressaoAutomaticaHabilitada);
        if (novoPedido.getEndereco().trim().regionMatches(true, 0, "RETIRADA", 0, "RETIRADA".length())) {
            novoPedido.setPrevisaoEntregaInicio(null);
            novoPedido.setPrevisaoEntregaFim(null);
@@ -232,9 +221,7 @@ public class PedidoController {
         // Salva no banco de dados primeiro
         Pedido pedidoSalvo = pedidoRepository.save(novoPedido);
 
-        if (!pagamentoOnline) {
-            notificadorNovoPedido.notificar(pedidoSalvo);
-        }
+        notificadorNovoPedido.notificar(pedidoSalvo);
         return pedidoSalvo;
     }
 

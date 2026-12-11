@@ -320,7 +320,7 @@
                 atualizarValoresBarraFixo();
                 renderizarItensSacola();
                 atualizarContadoresCardapio();
-                mensagem.textContent = "Modo administrativo: o pedido será real e aparecerá no painel e no histórico. Pagamentos online geram cobranças reais.";
+                mensagem.textContent = "Modo administrativo: o pedido será real e aparecerá no painel e no histórico.";
             } catch (erro) {
                 console.error("Não foi possível ativar o modo de teste:", erro);
                 mensagem.textContent = "Não foi possível ativar o modo de teste. Entre no painel e tente novamente.";
