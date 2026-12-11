@@ -17,6 +17,12 @@ O aplicativo precisa de internet para entrar, consultar e atualizar pedidos. Se 
 
 O aplicativo web não cria bolinha flutuante sobre outros aplicativos, nem garante alertas em segundo plano quando está fechado ou minimizado. A impressão automática é independente: requer o agente Windows e a configuração descritos em [instruções de impressão](impressao/INSTRUCOES.md). A impressão manual pelo painel permanece disponível.
 
+## Cardápio e pedido administrativo
+
+Após entrar no painel, use **Cardápio / Pedido de teste** para montar uma sacola administrativa mesmo com o restaurante fechado. Para alterar produtos, preços ou disponibilidade, use **Editar cardápio no painel**. A sacola administrativa é separada da sacola de clientes.
+
+O pedido enviado nesse modo é **real**: aparece no painel, no histórico e no financeiro, e pode ser impresso. Pagamentos online geram cobranças reais; use o sandbox para testes de pagamento. Clientes continuam impedidos de enviar pedidos enquanto o restaurante estiver fechado.
+
 ## Pagamento online
 
 O pagamento online vem desativado por padrão. Para testar, configure `PAGBANK_ENABLED=true`, `PAGBANK_TOKEN` do sandbox, `PAGBANK_API_URL=https://sandbox.api.pagseguro.com` e `APP_PUBLIC_URL` com a URL HTTPS pública que receberá os webhooks. Não coloque tokens no código ou em mensagens.

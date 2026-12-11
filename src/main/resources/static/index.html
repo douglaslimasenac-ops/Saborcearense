@@ -29,6 +29,13 @@
 
     <!-- STATUS DE FUNCIONAMENTO -->
     <div id="status-loja" class="status-barra">Carregando funcionamento...</div>
+    <div id="aviso-modo-admin" role="status" hidden style="margin: 12px; padding: 14px; border: 1px solid #d99024; border-radius: 12px; background: #fff7e8; color: #4a3a29;">
+        <strong id="mensagem-modo-admin"></strong>
+        <div style="display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px;">
+            <a href="admin.html?aba=cardapio">Editar cardápio no painel</a>
+            <a href="index.html">Sair do modo administrativo</a>
+        </div>
+    </div>
 
     <section class="info-operacional" aria-label="Informações de atendimento">
         <div class="info-operacional-grid">
@@ -176,7 +183,7 @@
 
     <!-- SCRIPTS DE LOGICA -->
     <script src="ordenar-itens.js"></script>
-    <script src="index.js?v=6"></script>
+    <script src="index.js?v=7"></script>
     <script src="chat-widget.js"></script>
     <!-- INTERCEPTADOR DE ACOMPANHAMENTOS DO SABOR CEARENSE -->
 <!-- SISTEMA AUTOMÁTICO DE ACAMPONHAMENTOS E SACOLA DO SABOR CEARENSE -->
@@ -447,7 +454,7 @@ function abrirModalAcompanhamentos(id, mudanca, nome, preco, edicao) {
 
         if (edicao) {
             delete carrinho[edicao.chaveId];
-            localStorage.setItem("carrinhoSaborCearense", JSON.stringify(carrinho));
+            salvarCarrinho();
         }
         modal.remove();
         window.executarMudarQuantidadeReal(
@@ -556,6 +563,19 @@ document.addEventListener("DOMContentLoaded", function() {
 
 // Vincula a ação de redirecionamento para o seu botão "Avançar para o Pagamento"
 window.irParaCheckout = function() {
+    if (verificandoModoAdmin) {
+        alert("Aguarde a verificação do acesso administrativo.");
+        return;
+    }
+    if (modoTesteCardapio) {
+        if (!Object.keys(carrinho).length) {
+            alert("Sua sacola está vazia! Escolha um prato do cardápio.");
+            return;
+        }
+        salvarCarrinho();
+        window.location.href = "carrinho.html?admin=1";
+        return;
+    }
     if (!estabelecimentoAberto) {
         alert("O restaurante está fechado no momento.");
         return;

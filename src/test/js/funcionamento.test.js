@@ -28,6 +28,8 @@ test("cardápio bloqueia e libera os controles conforme o funcionamento manual",
     const contexto = {
         URL_BACKEND: "",
         estabelecimentoAberto: false,
+        modoTesteCardapio: false,
+        verificandoModoAdmin: false,
         localStorage: { getItem: () => "token-admin" },
         document: {
             getElementById: () => statusLoja,
@@ -51,6 +53,90 @@ test("cardápio bloqueia e libera os controles conforme o funcionamento manual",
     assert.equal(quantidade.disabled, true);
     assert.equal(avancar.disabled, true);
     assert.match(statusLoja.innerHTML, /FECHADO/);
+});
+
+test("modo administrativo autenticado usa sacola separada e libera o checkout", async () => {
+    const codigo = ler("index.js");
+    const inicio = codigo.indexOf("async function verificarModoAdmin()");
+    const fim = codigo.indexOf("function irParaCheckout()", inicio);
+    const quantidade = { style: {} };
+    const avancar = {};
+    const elementos = {
+        "aviso-modo-admin": { hidden: true },
+        "mensagem-modo-admin": {}
+    };
+    const gravacoes = [];
+    const contexto = {
+        URL_BACKEND: "",
+        estabelecimentoAberto: false,
+        modoTesteCardapio: false,
+        verificandoModoAdmin: true,
+        carrinho: { cliente: { quantidade: 1 } },
+        localStorage: {
+            getItem: () => "token-valido",
+            setItem: (...args) => gravacoes.push(args)
+        },
+        sessionStorage: {
+            getItem: () => null,
+            setItem: (chave, valor) => gravacoes.push([chave, valor])
+        },
+        document: {
+            getElementById: id => elementos[id],
+            querySelectorAll: seletor => seletor === ".btn-qtd" ? [quantidade] : [avancar]
+        },
+        fetch: async (_url, opcoes) => {
+            assert.equal(opcoes.headers.Authorization, "Bearer token-valido");
+            return { ok: true };
+        },
+        atualizarValoresBarraFixo() {},
+        renderizarItensSacola() {},
+        atualizarContadoresCardapio() {},
+        console
+    };
+    vm.runInNewContext(codigo.slice(inicio, fim), contexto);
+    const inicioSalvar = codigo.indexOf("function salvarCarrinho()");
+    const fimSalvar = codigo.indexOf("function atualizarContadoresCardapio()", inicioSalvar);
+    vm.runInNewContext(codigo.slice(inicioSalvar, fimSalvar), contexto);
+    await contexto.verificarModoAdmin();
+    assert.equal(contexto.modoTesteCardapio, true);
+    assert.equal(Object.keys(contexto.carrinho).length, 0);
+    assert.equal(quantidade.disabled, false);
+    assert.equal(avancar.disabled, false);
+    assert.match(elementos["mensagem-modo-admin"].textContent, /pedido será real/);
+    contexto.carrinho.teste = { quantidade: 1 };
+    contexto.salvarCarrinho();
+    assert.equal(gravacoes.length, 1);
+    assert.equal(gravacoes[0][0], "carrinhoAdminSaborCearense");
+});
+
+test("modo de teste não é ativado com token inválido", async () => {
+    const codigo = ler("index.js");
+    const inicio = codigo.indexOf("async function verificarModoAdmin()");
+    const fim = codigo.indexOf("function irParaCheckout()", inicio);
+    const quantidade = { style: {} };
+    const avancar = {};
+    const elementos = { "aviso-modo-admin": {}, "mensagem-modo-admin": {} };
+    const contexto = {
+        URL_BACKEND: "",
+        estabelecimentoAberto: false,
+        modoTesteCardapio: false,
+        verificandoModoAdmin: true,
+        carrinho: { cliente: { quantidade: 1 } },
+        localStorage: { getItem: () => "token-invalido" },
+        document: {
+            getElementById: id => elementos[id],
+            querySelectorAll: seletor => seletor === ".btn-qtd" ? [quantidade] : [avancar]
+        },
+        fetch: async () => ({ ok: false, status: 401 }),
+        console: { error() {} }
+    };
+    vm.runInNewContext(codigo.slice(inicio, fim), contexto);
+    await contexto.verificarModoAdmin();
+    assert.equal(contexto.modoTesteCardapio, false);
+    assert.equal(quantidade.disabled, true);
+    assert.equal(avancar.disabled, true);
+    assert.equal(contexto.carrinho.cliente.quantidade, 1);
+    assert.match(elementos["mensagem-modo-admin"].textContent, /Entre no painel/);
 });
 
 test("painel consulta status e envia mudança autenticada", async () => {
@@ -97,6 +183,7 @@ test("checkout impede envio quando o restaurante é fechado manualmente", async 
     const contexto = {
         URL_API_BACKEND: "",
         envioEmAndamento: false,
+        modoPedidoAdmin: false,
         preparacaoCategoriasCarrinho: Promise.resolve(),
         localStorage: { getItem: () => "token-admin" },
         fetch: async url => {
@@ -120,6 +207,7 @@ test("checkout respeita fechamento automático mesmo com sessão administrativa"
     const contexto = {
         URL_API_BACKEND: "",
         envioEmAndamento: false,
+        modoPedidoAdmin: false,
         preparacaoCategoriasCarrinho: Promise.resolve(),
         localStorage: { getItem: () => "token-admin" },
         fetch: async url => {

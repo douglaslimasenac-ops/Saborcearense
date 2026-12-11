@@ -1351,7 +1351,8 @@ function renderizarHistoricoFiltrado() {
             && (!status || pedido.status === status)
             && (!inicio || data >= inicio)
             && (!fim || data <= fim);
-    });
+    }).sort((a, b) => String(b.dataCriacao || "").localeCompare(String(a.dataCriacao || ""))
+        || Number(b.id || 0) - Number(a.id || 0));
     atualizarContagemPedidos("resumo-historico", filtrados.length);
     const totalPaginas = Math.max(1, Math.ceil(filtrados.length / pedidosPorPaginaHistorico));
     paginaHistorico = Math.min(paginaHistorico, totalPaginas);
@@ -1647,17 +1648,33 @@ async function carregarPedidosAtivos() {
         }
     }
 
+    const versaoHistorico = versaoPedidosRecebidos;
+    const erroHistorico = document.getElementById("erro-pedidos-historico");
     try {
         const resTodos = await fetchAdmin(URL_BACKEND + "/api/pedidos", { cache: "no-store" });
-        if (resTodos.ok) {
-            const todosPedidos = await resTodos.json();
+        if (!resTodos.ok) throw new Error(`HTTP ${resTodos.status}`);
+        const todosPedidos = await resTodos.json();
+        if (!Array.isArray(todosPedidos)) throw new Error("Lista de pedidos inválida");
+        if (versaoHistorico !== versaoPedidosRecebidos) {
+            atualizacaoPedidosPendente = true;
+        } else {
             atualizarResumoFinanceiro(todosPedidos, "resumo-financeiro");
             atualizarResumoFinanceiro(todosPedidos, "resumo-historico");
             const pedidosFinalizados = todosPedidos.filter(pedido => pedido.status === 'ENTREGUE' || pedido.status === 'CANCELADO');
             pedidosHistoricoLocal = pedidosFinalizados;
             renderizarHistoricoFiltrado();
+            if (erroHistorico) {
+                erroHistorico.hidden = true;
+                erroHistorico.textContent = "";
+            }
         }
-    } catch (e) { console.log("Erro ao carregar histórico de finalizados:", e); }
+    } catch (e) {
+        console.error("Erro ao carregar histórico de finalizados:", e);
+        if (erroHistorico) {
+            erroHistorico.textContent = "Não foi possível atualizar o histórico. Verifique a conexão; o painel tentará novamente.";
+            erroHistorico.hidden = false;
+        }
+    }
 
     carregandoPedidosAtivos = false;
     if (atualizacaoPedidosPendente) {
@@ -1708,7 +1725,6 @@ async function mudarStatusPedido(id, novoStatus) {
                 ];
                 ultimoSnapshotPedidosHistorico = null;
                 renderizarHistoricoFiltrado();
-                await carregarChatsAdmin();
             }
             pedidosAtivosLocal = pedidosAtivosLocal
                 .map(pedido => pedido.id === id ? { ...pedido, ...pedidoAtualizado } : pedido)
@@ -1725,6 +1741,7 @@ async function mudarStatusPedido(id, novoStatus) {
         }
     } catch (e) { 
         console.error("Erro ao mudar status do pedido:", e);
+        alert("Não foi possível concluir a atualização. Verifique a conexão e confira o pedido no painel.");
     }
 }
 
@@ -1757,6 +1774,13 @@ async function autenticarAdmin() {
         }
         const dados = await resposta.json();
         localStorage.setItem("adminToken", dados.token);
+        iniciarPainelAdmin();
+    } catch (erro) {
+        alert("Nao foi possivel conectar ao servidor de autenticacao.");
+    }
+}
+
+function iniciarPainelAdmin() {
         document.getElementById("container-login-view").style.display = "none";
         document.getElementById("painel-adm-wrapper").style.display = "flex";
         carregarFuncionamentoAdmin();
@@ -1771,10 +1795,29 @@ async function autenticarAdmin() {
         if (typeof inicializarControlePedidos === "function") inicializarControlePedidos();
         if (typeof configurarFormularioCadastro === "function") configurarFormularioCadastro();
         if (typeof exibirBannerAtivacaoAudio === "function") exibirBannerAtivacaoAudio();
+        if (new URLSearchParams(window.location.search).get("aba") === "cardapio") {
+            alternarAbasAdmin("cardapio");
+        }
+}
+
+async function restaurarAcessoEdicaoCardapio() {
+    if (new URLSearchParams(window.location.search).get("aba") !== "cardapio") return;
+    const token = localStorage.getItem("adminToken");
+    if (!token) return;
+    try {
+        const resposta = await fetch(URL_API_ADMIN, {
+            headers: { Authorization: `Bearer ${token}` },
+            cache: "no-store"
+        });
+        if (resposta.ok) iniciarPainelAdmin();
+        else if (resposta.status !== 401) throw new Error(`HTTP ${resposta.status}`);
     } catch (erro) {
-        alert("Nao foi possivel conectar ao servidor de autenticacao.");
+        console.error("Não foi possível verificar a sessão administrativa:", erro);
+        alert("Não foi possível verificar a sessão administrativa. Entre novamente.");
     }
 }
+
+window.addEventListener("DOMContentLoaded", restaurarAcessoEdicaoCardapio);
 
 function criarDivDivisora(janela, dupla) {
     var div = janela.document.createElement("div");

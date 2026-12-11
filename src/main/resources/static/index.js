@@ -3,6 +3,8 @@
         let catalogoProdutos = [];
         let dadosSacola = carrinho; 
         let estabelecimentoAberto = false;
+        let modoTesteCardapio = false;
+        let verificandoModoAdmin = new URLSearchParams(window.location.search).get("admin") === "1";
         let rastreioTimerAutomatizado = null;
 
         async function compartilharSite() {
@@ -41,6 +43,7 @@
         document.addEventListener("DOMContentLoaded", () => {
             carregarCardapio();
             verificarHorarioFuncionamento();
+            if (verificandoModoAdmin) verificarModoAdmin();
             setInterval(verificarHorarioFuncionamento, 30000);
         });
         const DIAS_SEMANA = ["DOMINGO", "SEGUNDA", "TERCA", "QUARTA", "QUINTA", "SEXTA", "SABADO"];
@@ -62,7 +65,7 @@
                         }
                     }
                 });
-                if (carrinhoAtualizado) localStorage.setItem("carrinhoSaborCearense", JSON.stringify(carrinho));
+                if (carrinhoAtualizado) salvarCarrinho();
                 renderizarItensSacola();
                 
                 // 1. DICIONÁRIO PADRONIZADO DE IMAGENS RESIDENCIAIS
@@ -147,7 +150,8 @@
                     if (el) el.innerHTML = secoesMap[categoria];
                 });
 
-                if (!estabelecimentoAberto) aplicarBloqueioInterfaceFechado();
+                atualizarContadoresCardapio();
+                atualizarBloqueioFuncionamento();
 
             } catch(e) { 
                 console.error("Erro ao carregar cardápio:", e); 
@@ -296,6 +300,37 @@
             window.location.href = `acompanhar.html?numero=${encodeURIComponent(pedidoId)}`;
         }
 
+        async function verificarModoAdmin() {
+            const aviso = document.getElementById("aviso-modo-admin");
+            const mensagem = document.getElementById("mensagem-modo-admin");
+            try {
+                const token = localStorage.getItem("adminToken");
+                if (!token) throw new Error("Autenticação administrativa necessária");
+                const resposta = await fetch(URL_BACKEND + "/api/admin/pratos", {
+                    headers: { Authorization: `Bearer ${token}` },
+                    cache: "no-store"
+                });
+                if (!resposta.ok) throw new Error(`Autenticação administrativa: HTTP ${resposta.status}`);
+                const carrinhoAdmin = JSON.parse(sessionStorage.getItem("carrinhoAdminSaborCearense") || "{}");
+                if (!carrinhoAdmin || typeof carrinhoAdmin !== "object" || Array.isArray(carrinhoAdmin)) {
+                    throw new Error("Sacola administrativa inválida");
+                }
+                carrinho = carrinhoAdmin;
+                modoTesteCardapio = true;
+                atualizarValoresBarraFixo();
+                renderizarItensSacola();
+                atualizarContadoresCardapio();
+                mensagem.textContent = "Modo administrativo: o pedido será real e aparecerá no painel e no histórico. Pagamentos online geram cobranças reais.";
+            } catch (erro) {
+                console.error("Não foi possível ativar o modo de teste:", erro);
+                mensagem.textContent = "Não foi possível ativar o modo de teste. Entre no painel e tente novamente.";
+            } finally {
+                aviso.hidden = false;
+                verificandoModoAdmin = false;
+                atualizarBloqueioFuncionamento();
+            }
+        }
+
         async function verificarHorarioFuncionamento() {
             const statusLoja = document.getElementById("status-loja");
             try {
@@ -323,12 +358,13 @@
 
         function atualizarBloqueioFuncionamento() {
             document.querySelectorAll(".btn-qtd").forEach(btn => {
-                btn.disabled = !estabelecimentoAberto;
-                btn.style.cursor = estabelecimentoAberto ? "" : "not-allowed";
-                btn.style.opacity = estabelecimentoAberto ? "" : "0.3";
+                const bloqueado = verificandoModoAdmin || (!estabelecimentoAberto && !modoTesteCardapio);
+                btn.disabled = bloqueado;
+                btn.style.cursor = bloqueado ? "not-allowed" : "";
+                btn.style.opacity = bloqueado ? "0.3" : "";
             });
             document.querySelectorAll(".cart-bar-avancar, .sacola-finalizar").forEach(btn => {
-                btn.disabled = !estabelecimentoAberto;
+                btn.disabled = verificandoModoAdmin || (!modoTesteCardapio && !estabelecimentoAberto);
             });
         }
         
@@ -436,6 +472,25 @@ function mudarQuantidade(id, valor, nome, preco) {
 }
 
 // Persistência interna do carrinho de compras
+function salvarCarrinho() {
+    if (modoTesteCardapio) {
+        sessionStorage.setItem("carrinhoAdminSaborCearense", JSON.stringify(carrinho));
+    } else if (!verificandoModoAdmin) {
+        localStorage.setItem("carrinhoSaborCearense", JSON.stringify(carrinho));
+    }
+}
+
+function atualizarContadoresCardapio() {
+    catalogoProdutos.forEach(produto => {
+        const contador = document.getElementById(`qtd-${produto.id}`);
+        if (!contador) return;
+        const quantidade = Object.values(carrinho).reduce((total, item) =>
+            total + (String(item.id) === String(produto.id) || String(item.id).startsWith(`${produto.id}-`)
+                ? Number(item.quantidade) : 0), 0);
+        contador.innerText = quantidade;
+    });
+}
+
 function executarMudarQuantidadeReal(idChave, valor, nome, preco, idOriginal, personalizacao) {
     const idContadorVisual = idOriginal || idChave;
 
@@ -466,7 +521,7 @@ function executarMudarQuantidadeReal(idChave, valor, nome, preco, idOriginal, pe
         elQtd.innerText = totalDestePrato;
     }
 
-    localStorage.setItem("carrinhoSaborCearense", JSON.stringify(carrinho));
+    salvarCarrinho();
     atualizarValoresBarraFixo();
     renderizarItensSacola();
 }

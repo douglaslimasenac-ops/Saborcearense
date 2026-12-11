@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#141414">
+    <meta name="color-scheme" content="light">
+    <meta name="theme-color" content="#f8f3ea">
     <meta name="application-name" content="Sabor Cearense Admin">
     <link rel="manifest" href="admin-manifest.json">
     <link rel="icon" type="image/png" sizes="192x192" href="imagens/app/admin-192.png">
@@ -193,6 +194,7 @@
             }
         }
         :root {
+            color-scheme: only light;
             --primary: #f5a623;
             --primary-hover: #e0941f;
             --dark: #111111;
@@ -867,7 +869,7 @@
             <!-- Bloco fixado na base com linha divisória corporativa -->
             <div class="menu-cardapio-admin">
                 <a href="index.html?admin=1" class="nav-link" style="color: var(--primary); background: rgba(255,255,255,0.03); font-weight: bold; margin-bottom: 0; justify-content: center;">
-                    <i class="fas fa-shop"></i> Ver Cardápio
+                    <i class="fas fa-shop"></i> Cardápio / Pedido de teste
                 </a>
                 <button type="button" class="instalar-admin" hidden>↓ Instalar aplicativo</button>
             </div>
@@ -990,6 +992,7 @@
                     <button class="btn-status-toggle ativo botao-valores-financeiros" type="button" onclick="alternarValoresFinanceiros()" aria-pressed="false">Ocultar valores</button>
                 </div>
                 <div id="resumo-historico" class="resumo-financeiro" aria-live="polite"></div>
+                <p id="erro-pedidos-historico" role="alert" hidden></p>
                 <div class="filtros-historico">
                     <div class="filtro-historico-campo filtro-historico-busca">
                         <label for="filtro-historico-busca">Pesquisar pedido</label>

@@ -77,6 +77,43 @@ class FluxosAplicativoTest {
     }
 
     @Test
+    void pedidoAdministrativoExigeAutenticacaoMesmoComRestauranteFechado() throws Exception {
+        funcionamento.alterar(false);
+        String token = login();
+        mvc.perform(post("/api/pedidos").contentType(MediaType.APPLICATION_JSON).content(PEDIDO)
+                .header("Authorization", token))
+                .andExpect(status().isConflict());
+        mvc.perform(post("/api/pedidos").param("admin", "true")
+                .contentType(MediaType.APPLICATION_JSON).content(PEDIDO))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/pedidos").param("admin", "true")
+                .header("Authorization", "Bearer invalido")
+                .contentType(MediaType.APPLICATION_JSON).content(PEDIDO))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(multipart("/api/pedidos").file(dadosPedido()).param("admin", "true"))
+                .andExpect(status().isUnauthorized());
+
+        String resposta = mvc.perform(multipart("/api/pedidos").file(dadosPedido()).param("admin", "true")
+                .header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("RECEBIDO"))
+                .andReturn().getResponse().getContentAsString();
+        long id = mapper.readTree(resposta).get("id").asLong();
+        mvc.perform(get("/api/pedidos/ativos").header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + id + ")]", hasSize(1)));
+        mvc.perform(put("/api/pedidos/{id}/status", id).param("status", "ENTREGUE")
+                .header("Authorization", token))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/pedidos").header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + id + " && @.status == 'ENTREGUE')]", hasSize(1)));
+        mvc.perform(post("/api/pedidos").param("admin", "true").header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON).content(PEDIDO))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void novoPedidoEhEnviadoAoPainelEmTempoReal() throws Exception {
         WebSocketSession sessao = mock(WebSocketSession.class);
         when(sessao.isOpen()).thenReturn(true);

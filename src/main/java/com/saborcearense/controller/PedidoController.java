@@ -37,6 +37,7 @@ import com.saborcearense.service.FuncionamentoRestauranteService;
 import com.saborcearense.service.NovoPedidoNotificador;
 import com.saborcearense.service.PagBankService;
 import com.saborcearense.service.ValidacaoItensSeparadosService;
+import com.saborcearense.security.AdminTokenService;
 import org.springframework.transaction.annotation.Transactional;
 
 
@@ -71,6 +72,9 @@ public class PedidoController {
 
     @Autowired
     private NovoPedidoNotificador notificadorNovoPedido;
+
+    @Autowired
+    private AdminTokenService adminTokenService;
 
     @Value("${app.impressao-automatica.enabled:false}")
     private boolean impressaoAutomaticaHabilitada;
@@ -152,15 +156,20 @@ public class PedidoController {
    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
    public com.fasterxml.jackson.databind.node.ObjectNode receberNovoPedido(
            @Valid @org.springframework.web.bind.annotation.RequestPart("pedido") Pedido novoPedido,
-           @org.springframework.web.bind.annotation.RequestPart(value = "comprovante", required = false) MultipartFile comprovante) {
-       verificarFuncionamento();
+           @org.springframework.web.bind.annotation.RequestPart(value = "comprovante", required = false) MultipartFile comprovante,
+           @RequestParam(defaultValue = "false") boolean admin,
+           @org.springframework.web.bind.annotation.RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String autorizacao) {
+       verificarFuncionamento(admin, autorizacao);
        anexarComprovante(novoPedido, comprovante);
        return respostaNovoPedido(salvarNovoPedido(novoPedido));
    }
 
    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-   public com.fasterxml.jackson.databind.node.ObjectNode receberNovoPedidoJson(@Valid @org.springframework.web.bind.annotation.RequestBody Pedido novoPedido) {
-       verificarFuncionamento();
+   public com.fasterxml.jackson.databind.node.ObjectNode receberNovoPedidoJson(
+           @Valid @org.springframework.web.bind.annotation.RequestBody Pedido novoPedido,
+           @RequestParam(defaultValue = "false") boolean admin,
+           @org.springframework.web.bind.annotation.RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String autorizacao) {
+       verificarFuncionamento(admin, autorizacao);
        return respostaNovoPedido(salvarNovoPedido(novoPedido));
    }
 
@@ -172,7 +181,14 @@ public class PedidoController {
        return resposta;
    }
 
-   private void verificarFuncionamento() {
+   private void verificarFuncionamento(boolean admin, String autorizacao) {
+       if (admin) {
+           if (autorizacao == null || !autorizacao.startsWith("Bearer ")
+                   || !adminTokenService.isValid(autorizacao.substring(7).trim())) {
+               throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Autenticação administrativa necessária");
+           }
+           return;
+       }
        var status = funcionamentoRestauranteService.obterStatus();
        if (!status.aberto()) {
            throw new ResponseStatusException(HttpStatus.CONFLICT, "Restaurante fechado no momento");

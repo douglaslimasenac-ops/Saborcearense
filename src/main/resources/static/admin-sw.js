@@ -1,4 +1,4 @@
-const CACHE_OFFLINE_ADMIN = "sabor-admin-offline-v1";
+const CACHE_OFFLINE_ADMIN = "sabor-admin-offline-v2";
 const PAGINA_OFFLINE_ADMIN = "/admin-offline.html";
 
 self.addEventListener("install", evento => {

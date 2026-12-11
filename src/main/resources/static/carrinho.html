@@ -13,7 +13,9 @@
             if (dadosDoCelular) {
                 try {
                     const carrinhoDecodificado = dadosDoCelular;
-                    localStorage.setItem("carrinhoSaborCearense", carrinhoDecodificado);
+                    const admin = parametrosUrl.get("admin") === "1";
+                    const armazenamento = admin ? sessionStorage : localStorage;
+                    armazenamento.setItem(admin ? "carrinhoAdminSaborCearense" : "carrinhoSaborCearense", carrinhoDecodificado);
                     console.log("🛒 Carrinho injetado via URL com segurança para Mobile!");
                 } catch (erro) {
                     console.error("Erro na ponte de dados mobile:", erro);
@@ -449,7 +451,10 @@
 </head>
 <body>
     <div class="container-checkout">
-        <a href="index.html" class="btn-voltar">← Voltar para o Cardápio</a>
+        <a href="index.html" id="voltar-cardapio" class="btn-voltar">← Voltar para o Cardápio</a>
+        <div id="aviso-pedido-admin" role="status" hidden style="margin-bottom: 16px; padding: 14px; border: 1px solid #d99024; border-radius: 12px; background: #fff7e8; color: #4a3a29;">
+            Pedido administrativo real: aparecerá no painel e no histórico. Pagamentos online geram cobranças reais.
+        </div>
         
         <div class="secao-card">
             <h2>🛒 Itens Selecionados</h2>

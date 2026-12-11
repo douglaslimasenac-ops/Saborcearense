@@ -13,6 +13,11 @@ let catalogoProdutosCarrinho = [];
 let preparacaoCategoriasCarrinho = Promise.resolve();
 
 const URL_API_BACKEND = window.location.origin;
+const modoPedidoAdmin = new URLSearchParams(window.location.search).get("admin") === "1";
+const armazenamentoCarrinho = modoPedidoAdmin ? sessionStorage : localStorage;
+const chaveCarrinho = modoPedidoAdmin ? "carrinhoAdminSaborCearense" : "carrinhoSaborCearense";
+const chavePedidoOnline = modoPedidoAdmin ? "pedidoOnlineNumeroAdmin" : "pedidoOnlineNumero";
+const chaveTokenOnline = modoPedidoAdmin ? "pedidoOnlineTokenAdmin" : "pedidoOnlineToken";
 
 function escaparNomeCarrinho(valor) {
     return String(valor ?? "").replace(/[&<>"']/g, caractere => ({
@@ -27,6 +32,10 @@ function escaparNomeCarrinho(valor) {
 // 🌐 EVENTOS DE INICIALIZAÇÃO (DOM) - ATUALIZADO
 // ==========================================
 document.addEventListener("DOMContentLoaded", () => {
+    if (modoPedidoAdmin) {
+        document.getElementById("aviso-pedido-admin").hidden = false;
+        document.getElementById("voltar-cardapio").href = "index.html?admin=1";
+    }
     // 🌵 Limpeza de segurança preventiva para evitar dados antigos e corrompidos de testes passados
     if (!localStorage.getItem("SaborCearense_v2_Acomp")) {
         localStorage.removeItem("carrinho");
@@ -83,7 +92,7 @@ async function verificarPagamentoOnline() {
 async function prepararCategoriasCarrinho() {
     let dados;
     try {
-        dados = JSON.parse(localStorage.getItem("carrinhoSaborCearense") || "{}");
+        dados = JSON.parse(armazenamentoCarrinho.getItem(chaveCarrinho) || "{}");
     } catch (erro) {
         console.error("Não foi possível ler a sacola para identificar as categorias:", erro);
         alert("Não foi possível ler os itens da sacola. Volte ao cardápio e tente novamente.");
@@ -116,7 +125,7 @@ async function prepararCategoriasCarrinho() {
             alterado = true;
         }
     });
-    if (alterado) localStorage.setItem("carrinhoSaborCearense", JSON.stringify(dados));
+    if (alterado) armazenamentoCarrinho.setItem(chaveCarrinho, JSON.stringify(dados));
 }
 
 async function carregarBairrosEntrega() {
@@ -158,7 +167,7 @@ function carregarDadosDoCarrinho() {
     if (paramUrl) {
         dadosCarrinhoRaw = paramUrl;
     } else {
-        dadosCarrinhoRaw = localStorage.getItem("carrinhoSaborCearense");
+        dadosCarrinhoRaw = armazenamentoCarrinho.getItem(chaveCarrinho);
     }
 
     if (!dadosCarrinhoRaw || !containerItens) return;
@@ -212,7 +221,8 @@ function carregarItensDaUrlNoCarrinho() {
             itensCarrinho = JSON.parse(carrinhoParam);
         } else {
             // Fallback para o LocalStorage caso o parâmetro suma
-            const localRaw = localStorage.getItem("carrinhoSaborCearense") || localStorage.getItem("saborCearense_carrinho");
+            const localRaw = armazenamentoCarrinho.getItem(chaveCarrinho)
+                || (!modoPedidoAdmin && localStorage.getItem("saborCearense_carrinho"));
             if (localRaw) {
                 itensCarrinho = JSON.parse(localRaw);
             }
@@ -282,7 +292,7 @@ function renderizarResumo() {
     const totalTxt = document.getElementById("valor-total");
     if (!container || !totalTxt) return;
     
-    const carrinhoObjeto = JSON.parse(localStorage.getItem("carrinhoSaborCearense")) || {};
+    const carrinhoObjeto = JSON.parse(armazenamentoCarrinho.getItem(chaveCarrinho)) || {};
     const itens = Object.values(carrinhoObjeto);
 
     if (itens.length === 0) {
@@ -382,8 +392,8 @@ function controlarExibicaoPagamento(opcao) {
     atualizarCampoTroco();
 }
 
-let numeroPedidoOnline = sessionStorage.getItem("pedidoOnlineNumero");
-let tokenPedidoOnline = sessionStorage.getItem("pedidoOnlineToken");
+let numeroPedidoOnline = sessionStorage.getItem(chavePedidoOnline);
+let tokenPedidoOnline = sessionStorage.getItem(chaveTokenOnline);
 let monitorPixAtivo = null;
 let envioEmAndamento = false;
 
@@ -430,9 +440,9 @@ async function chamarPagamento(caminho, corpo) {
 }
 
 function concluirPedidoOnline(numero) {
-    sessionStorage.removeItem("pedidoOnlineNumero");
-    sessionStorage.removeItem("pedidoOnlineToken");
-    localStorage.removeItem("carrinhoSaborCearense");
+    sessionStorage.removeItem(chavePedidoOnline);
+    sessionStorage.removeItem(chaveTokenOnline);
+    armazenamentoCarrinho.removeItem(chaveCarrinho);
     window.location.href = `acompanhar.html?numero=${encodeURIComponent(numero)}`;
 }
 
@@ -600,7 +610,7 @@ async function enviarPedidoInterno(e) {
         const resposta = await fetch(`${URL_API_BACKEND}/api/funcionamento`, { cache: "no-store" });
         if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
         const status = await resposta.json();
-        if (!status.aberto) {
+        if (!status.aberto && !modoPedidoAdmin) {
             alert("O restaurante está fechado no momento. Não é possível enviar novos pedidos.");
             return;
         }
@@ -613,7 +623,7 @@ async function enviarPedidoInterno(e) {
         // ========================================================
     // 2. Resgata e valida a Sacola localmente (CORRIGIDO PARA O NOME EXATO)
     // ========================================================
-    const carrinhoObjeto = JSON.parse(localStorage.getItem("carrinhoSaborCearense")) || {};
+    const carrinhoObjeto = JSON.parse(armazenamentoCarrinho.getItem(chaveCarrinho)) || {};
     const itens = ordenarItensPorCategoria(Object.values(carrinhoObjeto), catalogoProdutosCarrinho);
 
     if (itens.length === 0) {
@@ -703,11 +713,20 @@ async function enviarPedidoInterno(e) {
             // Faz a chamada e espera obrigatoriamente a resposta física do Render
             const formulario = new FormData();
             formulario.append("pedido", new Blob([JSON.stringify(dadosPedido)], { type: "application/json" }));
+            const headers = { "Accept": "application/json" };
+            if (modoPedidoAdmin) {
+                const token = localStorage.getItem("adminToken");
+                if (!token) {
+                    alert("Entre novamente no painel administrativo para enviar o pedido.");
+                    return;
+                }
+                if (!confirm("Este é um pedido real: aparecerá no painel e no histórico. Pagamentos online geram cobranças reais. Deseja continuar?")) return;
+                headers.Authorization = `Bearer ${token}`;
+                urlLimpa += "?admin=true";
+            }
             const response = await fetch(urlLimpa, {
                 method: "POST",
-                headers: { 
-                    "Accept": "application/json"
-                },
+                headers,
                 body: formulario
             });
 
@@ -722,13 +741,17 @@ async function enviarPedidoInterno(e) {
                     if (!tokenPedidoOnline) {
                         throw new Error("Não foi possível iniciar o pagamento. Entre em contato com o restaurante.");
                     }
-                    sessionStorage.setItem("pedidoOnlineNumero", numeroPedidoOnline);
-                    sessionStorage.setItem("pedidoOnlineToken", tokenPedidoOnline);
+                    sessionStorage.setItem(chavePedidoOnline, numeroPedidoOnline);
+                    sessionStorage.setItem(chaveTokenOnline, tokenPedidoOnline);
                     await pagarOnline(numeroPedidoOnline);
                     return;
                 }
             } else {
                 console.error("O backend recusou os dados. Status do erro:", response.status);
+                if (response.status === 401 && modoPedidoAdmin) {
+                    alert("Sua sessão administrativa expirou. Entre novamente no painel.");
+                    return;
+                }
                 if (response.status === 503 || response.status === 502) {
                     alert("O pagamento online está indisponível no momento. Escolha outra forma de pagamento.");
                     return;
@@ -755,6 +778,6 @@ async function enviarPedidoInterno(e) {
     }
 
     // 5. Limpa o carrinho e abre o acompanhamento
-    localStorage.removeItem("carrinhoSaborCearense");
+    armazenamentoCarrinho.removeItem(chaveCarrinho);
     window.location.href = `acompanhar.html?numero=${encodeURIComponent(pedidoIdGerado)}`;
 }
