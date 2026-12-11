@@ -2,6 +2,7 @@ package com.saborcearense.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
 import java.nio.file.Path;
@@ -12,20 +13,80 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import com.saborcearense.DeliveryApplication;
 import com.saborcearense.model.BairroEntrega;
+import com.saborcearense.model.ContaCliente;
 import com.saborcearense.model.Pedido;
 import com.saborcearense.model.Produto;
 import com.saborcearense.repository.AcompanhamentoRepository;
 import com.saborcearense.repository.BairroEntregaRepository;
+import com.saborcearense.repository.ContaClienteRepository;
 import com.saborcearense.repository.ItemCardapioRepository;
 import com.saborcearense.repository.InicializacaoDadosRepository;
 import com.saborcearense.repository.PedidoRepository;
 import com.saborcearense.service.FuncionamentoRestauranteService;
+import com.saborcearense.service.ContaClienteService;
 
 class PersistenciaReinicioTest {
     @TempDir Path diretorio;
+
+    @Test
+    void contasESeusPedidosPersistemAposReiniciarComBancoEmDisco() {
+        String url = "jdbc:h2:file:" + diretorio.resolve("contas").toAbsolutePath() + ";MODE=PostgreSQL";
+        long contaId;
+        long outraContaId;
+        long produtoId;
+        String sessao;
+        try (ConfigurableApplicationContext contexto = iniciar(url)) {
+            produtoId = contexto.getBean(ItemCardapioRepository.class).findAll().get(0).getId();
+            ContaClienteRepository contas = contexto.getBean(ContaClienteRepository.class);
+            ContaCliente conta = new ContaCliente();
+            conta.setEmail("cliente@example.test");
+            conta.setSenhaHash(new BCryptPasswordEncoder().encode("minha-senha"));
+            conta.setEmailConfirmado(true);
+            conta.setNome("Cliente");
+            conta.setTelefone("12345678");
+            conta.setEndereco("Rua A, 12");
+            conta.setBairro("Tijuca");
+            conta.setReferencia("Próximo à praça");
+            conta.getFavoritos().add(produtoId);
+            contaId = contas.saveAndFlush(conta).getId();
+            ContaCliente outra = new ContaCliente();
+            outra.setEmail("outra@example.test");
+            outra.setSenhaHash(new BCryptPasswordEncoder().encode("outra-senha"));
+            outra.setEmailConfirmado(true);
+            outraContaId = contas.saveAndFlush(outra).getId();
+
+            Pedido pedido = new Pedido();
+            pedido.setClienteNome("Cliente");
+            pedido.setTelefone("12345678");
+            pedido.setEndereco("Rua A, 12");
+            pedido.setFormaPagamento("Pix");
+            pedido.setValorTotal(new BigDecimal("25.00"));
+            pedido.setContaClienteId(contaId);
+            contexto.getBean(PedidoRepository.class).saveAndFlush(pedido);
+            sessao = contexto.getBean(ContaClienteService.class).entrar("cliente@example.test", "minha-senha");
+        }
+        try (ConfigurableApplicationContext contexto = iniciar(url)) {
+            ContaClienteService service = contexto.getBean(ContaClienteService.class);
+            ContaCliente conta = service.autenticar(sessao);
+            assertEquals(contaId, conta.getId());
+            assertEquals("cliente@example.test", conta.getEmail());
+            assertEquals("Cliente", conta.getNome());
+            assertEquals("12345678", conta.getTelefone());
+            assertEquals("Rua A, 12", conta.getEndereco());
+            assertEquals("Tijuca", conta.getBairro());
+            assertEquals("Próximo à praça", conta.getReferencia());
+            assertTrue(conta.getFavoritos().contains(produtoId));
+            assertEquals(contaId, service.autenticar(service.entrar("cliente@example.test", "minha-senha")).getId());
+            assertEquals(outraContaId, service.autenticar(service.entrar("outra@example.test", "outra-senha")).getId());
+            PedidoRepository pedidos = contexto.getBean(PedidoRepository.class);
+            assertEquals(1, pedidos.findByContaClienteIdOrderByDataCriacaoDesc(contaId).size());
+            assertTrue(pedidos.findByContaClienteIdOrderByDataCriacaoDesc(outraContaId).isEmpty());
+        }
+    }
 
     @Test
     void cadastrosEAlteracoesPersistemAposReiniciarComBancoEmDisco() {

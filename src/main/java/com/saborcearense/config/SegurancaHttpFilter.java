@@ -33,7 +33,9 @@ public class SegurancaHttpFilter extends OncePerRequestFilter {
 
         String caminho = request.getRequestURI();
         boolean post = "POST".equalsIgnoreCase(request.getMethod());
-        boolean login = post && caminho.equals("/api/admin/auth/login");
+        boolean loginAdmin = post && caminho.equals("/api/admin/auth/login");
+        boolean loginCliente = post && caminho.startsWith("/api/conta/auth/");
+        boolean login = loginAdmin || loginCliente;
         boolean pagamento = post && caminho.startsWith("/api/pagamentos/") && !caminho.equals("/api/pagamentos/webhook");
         boolean pedido = post && caminho.equals("/api/pedidos");
 
@@ -42,7 +44,8 @@ public class SegurancaHttpFilter extends OncePerRequestFilter {
             return;
         }
 
-        String chave = (login ? "login:" : pagamento ? "pagamento:" : "pedido:") + ipDoCliente(request);
+        String chave = (loginAdmin ? "login-admin:" : loginCliente ? "login-cliente:"
+                : pagamento ? "pagamento:" : "pedido:") + ipDoCliente(request);
         int limite = login ? LIMITE_LOGIN : pagamento ? LIMITE_PAGAMENTO : LIMITE_PEDIDO;
         if (!registrar(chave, limite)) {
             response.setStatus(429);
@@ -62,7 +65,7 @@ public class SegurancaHttpFilter extends OncePerRequestFilter {
             response.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
         }
         String caminho = request.getRequestURI();
-        if (caminho.startsWith("/api/pagamentos") || caminho.startsWith("/api/clientes")
+        if (caminho.startsWith("/api/pagamentos") || caminho.startsWith("/api/clientes") || caminho.startsWith("/api/conta")
                 || caminho.startsWith("/api/pedidos") || caminho.startsWith("/api/admin")) {
             response.setHeader("Cache-Control", "no-store");
         }

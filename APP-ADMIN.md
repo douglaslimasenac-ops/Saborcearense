@@ -22,3 +22,11 @@ O aplicativo web não cria bolinha flutuante sobre outros aplicativos, nem garan
 Após entrar no painel, use **Cardápio / Pedido de teste** para montar uma sacola administrativa mesmo com o restaurante fechado. Para alterar produtos, preços ou disponibilidade, use **Editar cardápio no painel**. A sacola administrativa é separada da sacola de clientes.
 
 O pedido enviado nesse modo é **real**: aparece no painel, no histórico e no financeiro, e pode ser impresso. Clientes continuam impedidos de enviar pedidos enquanto o restaurante estiver fechado.
+
+## Contas de clientes
+
+O cliente pode comprar sem conta ou cadastrar seu e-mail, confirmá-lo e criar uma senha pelo link recebido. Com a conta, ele pode salvar nome, telefone e endereço, consultar os pedidos feitos enquanto estava conectado, repetir pedidos com preços atuais e guardar favoritos. As sugestões usam as categorias dos favoritos; não usam um serviço externo de inteligência artificial. Pedidos anteriores ao cadastro não são vinculados à conta.
+
+Para habilitar novos cadastros e recuperação de senha, configure no ambiente do Render `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`, `CONTAS_EMAIL_FROM` e `CONTAS_PUBLIC_URL` (URL HTTPS pública, sem barra final). Use um serviço SMTP com autenticação e STARTTLS, geralmente na porta 587. Guarde credenciais apenas nas variáveis do ambiente. Sem essa configuração, o cadastro e a recuperação retornam indisponíveis; a compra sem conta continua funcionando.
+
+O cliente escolhe salvar os dados no checkout e pode alterá-los em Minha conta. Contas, senhas protegidas por hash, dados salvos, favoritos e pedidos vinculados ficam no banco de dados. A limpeza de histórico no painel oculta os pedidos vinculados a contas no painel, mas os preserva no histórico do cliente. Em produção, configure e mantenha um PostgreSQL persistente com backup; o H2 em memória usado sem `DATABASE_URL` perde os dados ao reiniciar.

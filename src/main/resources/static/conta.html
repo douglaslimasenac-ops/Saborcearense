@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light">
+    <meta name="theme-color" content="#faf6ee">
+    <title>Minha conta - Sabor Cearense</title>
+    <style>
+        :root { color-scheme: only light; font-family: 'Segoe UI', sans-serif; color: #29231d; background: #faf6ee; }
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 20px; }
+        main { max-width: 720px; margin: auto; }
+        section { background: white; border: 1px solid #eadbc5; border-radius: 14px; padding: 20px; margin: 18px 0; }
+        h1, h2 { color: #74420f; }
+        label { display: block; font-weight: 600; margin-top: 12px; }
+        input, select { display: block; width: 100%; padding: 11px; margin-top: 5px; border: 1px solid #b6a48b; border-radius: 7px; font: inherit; }
+        button { padding: 10px 14px; margin: 12px 8px 0 0; border: 0; border-radius: 7px; background: #d98b22; color: #24170a; font: inherit; font-weight: 700; cursor: pointer; }
+        a { color: #79500e; }
+        .item { border-top: 1px solid #eadbc5; padding: 12px 0; }
+        .aviso { padding: 12px; border-radius: 8px; background: #fff3d3; }
+        [hidden] { display: none !important; }
+    </style>
+</head>
+<body>
+<main>
+    <a href="index.html">← Voltar ao cardápio</a>
+    <h1>Minha conta</h1>
+    <p id="mensagem" class="aviso" role="status" hidden></p>
+
+    <section id="acesso" hidden>
+        <h2>Entrar</h2>
+        <form id="form-login">
+            <label>E-mail <input name="email" type="email" maxlength="254" autocomplete="email" required></label>
+            <label>Senha <input name="senha" type="password" autocomplete="current-password" required></label>
+            <button type="submit">Entrar</button>
+        </form>
+        <h2>Criar conta</h2>
+        <p>Enviaremos um link para confirmar seu e-mail e criar sua senha.</p>
+        <form id="form-cadastro">
+            <label>E-mail <input name="email" type="email" maxlength="254" autocomplete="email" required></label>
+            <button type="submit">Enviar link de cadastro</button>
+        </form>
+        <h2>Esqueci minha senha</h2>
+        <form id="form-recuperar">
+            <label>E-mail <input name="email" type="email" maxlength="254" autocomplete="email" required></label>
+            <button type="submit">Enviar link</button>
+        </form>
+        <button type="button" id="limpar-sessao">Continuar sem conta</button>
+    </section>
+
+    <section id="confirmacao" hidden>
+        <h2 id="titulo-confirmacao"></h2>
+        <form id="form-senha">
+            <label>Nova senha <input name="senha" type="password" minlength="8" autocomplete="new-password" required></label>
+            <label>Repita a senha <input name="repeticao" type="password" minlength="8" autocomplete="new-password" required></label>
+            <button type="submit">Salvar senha</button>
+        </form>
+    </section>
+
+    <div id="area-cliente" hidden>
+        <section>
+            <h2>Seus dados</h2>
+            <p id="email-cliente"></p>
+            <form id="form-perfil">
+                <label>Nome completo <input name="nome" maxlength="150" autocomplete="name"></label>
+                <label>Telefone / WhatsApp <input name="telefone" type="tel" maxlength="30" autocomplete="tel"></label>
+                <label>Rua, número e complemento <input name="endereco" maxlength="250" autocomplete="street-address"></label>
+                <label>Bairro <select name="bairro"><option value="">Selecione</option></select></label>
+                <label>Ponto de referência <input name="referencia" maxlength="250"></label>
+                <button type="submit">Salvar meus dados</button>
+            </form>
+            <button type="button" id="sair">Sair da conta</button>
+        </section>
+        <section><h2>Meus pedidos</h2><p>Pedidos feitos enquanto você estiver conectado aparecem aqui.</p><div id="pedidos"></div></section>
+        <section><h2>Favoritos</h2><div id="favoritos"></div></section>
+        <section><h2>Sugestões para você</h2><p>Baseadas nas categorias dos seus favoritos.</p><div id="sugestoes"></div></section>
+        <section><h2>Escolher favoritos</h2><div id="catalogo"></div></section>
+    </div>
+</main>
+<script src="conta.js?v=1"></script>
+</body>
+</html>

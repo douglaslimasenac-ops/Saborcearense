@@ -32,6 +32,11 @@ public class Pedido {
     private String endereco;
     @NotBlank
     private String formaPagamento;
+    @JsonIgnore
+    @Column(name = "conta_cliente_id")
+    private Long contaClienteId;
+    @JsonIgnore
+    private Boolean historicoOcultoAdmin;
     @NotNull
     @DecimalMin(value = "0.00")
     private BigDecimal valorTotal;
@@ -99,6 +104,8 @@ public class Pedido {
     public void setEndereco(String endereco) { this.endereco = endereco; }
     public String getFormaPagamento() { return formaPagamento; }
     public void setFormaPagamento(String formaPagamento) { this.formaPagamento = formaPagamento; }
+    public Long getContaClienteId() { return contaClienteId; }
+    public void setContaClienteId(Long contaClienteId) { this.contaClienteId = contaClienteId; }
     public BigDecimal getValorTotal() { return valorTotal; }
     public void setValorTotal(BigDecimal valorTotal) { this.valorTotal = valorTotal; }
     public BigDecimal getTrocoPara() { return trocoPara; }

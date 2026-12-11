@@ -1,0 +1,126 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+function ler(nome) {
+    return fs.readFileSync(path.join(__dirname, "../../main/resources/static", nome), "utf8");
+}
+
+function paginaConta(fragmento, chamadas) {
+    const campos = {};
+    function campo(id) {
+        if (!campos[id]) campos[id] = {
+            id, hidden: true, values: {}, botao: { disabled: false }, eventos: {},
+            addEventListener(tipo, funcao) { this.eventos[tipo] = funcao; },
+            querySelector() { return this.botao; },
+            reset() {}
+        };
+        return campos[id];
+    }
+    let urlLimpa;
+    const contexto = {
+        document: { getElementById: campo },
+        location: { hash: fragmento, pathname: "/conta.html" },
+        history: { replaceState(_estado, _titulo, url) { urlLimpa = url; } },
+        URLSearchParams,
+        FormData: class { constructor(form) { this.form = form; } get(nome) { return this.form.values[nome]; } },
+        fetch: async (url, opcoes) => {
+            chamadas.push({ url, opcoes });
+            if (url === "/api/conta/perfil") return { ok: false, status: 401 };
+            return { ok: true, status: url.endsWith("/cadastro") ? 202 : 204 };
+        },
+        console
+    };
+    vm.runInNewContext(ler("conta.js"), contexto);
+    return { campos, urlLimpa };
+}
+
+test("cadastro solicita somente o e-mail e informa o envio do link", async () => {
+    const chamadas = [];
+    const { campos } = paginaConta("", chamadas);
+    campos["form-cadastro"].values.email = "cliente@example.test";
+    await campos["form-cadastro"].eventos.submit({ preventDefault() {} });
+    const envio = chamadas.find(chamada => chamada.url === "/api/conta/auth/cadastro");
+    assert.deepEqual(JSON.parse(envio.opcoes.body), { email: "cliente@example.test" });
+    assert.match(campos.mensagem.textContent, /link/);
+});
+
+test("confirmação remove o token da barra e envia a senha escolhida pelo titular", async () => {
+    const chamadas = [];
+    const token = "a".repeat(64);
+    const { campos, urlLimpa } = paginaConta(`#confirmar=${token}`, chamadas);
+    assert.equal(urlLimpa, "/conta.html");
+    campos["form-senha"].values = { senha: "minha-senha", repeticao: "minha-senha" };
+    await campos["form-senha"].eventos.submit({ preventDefault() {} });
+    const envio = chamadas.find(chamada => chamada.url === "/api/conta/auth/confirmar");
+    assert.deepEqual(JSON.parse(envio.opcoes.body), { token, senha: "minha-senha" });
+    assert.match(campos.mensagem.textContent, /Senha salva/);
+});
+
+test("checkout preenche e salva os dados da conta com a taxa atual do bairro", async () => {
+    const codigo = ler("carrinho.js");
+    const trecho = codigo.slice(codigo.indexOf("async function carregarDadosConta("),
+        codigo.indexOf("async function prepararCategoriasCarrinho("));
+    const campos = {
+        "aviso-conta-cliente": {},
+        "opcao-salvar-dados": { hidden: true },
+        "salvar-dados-conta": { checked: true },
+        nome: { value: "" }, telefone: { value: "" }, endereco: { value: "" },
+        "ponto-referencia": { value: "" },
+        "bairro-entrega": { value: "", options: [{ value: "Tijuca|6.00" }] }
+    };
+    const perfil = { email: "teste@example.test", nome: "Ana", telefone: "123", endereco: "Rua A",
+        bairro: "Tijuca", referencia: "Perto da praça" };
+    let gravacao;
+    let taxa;
+    const contexto = {
+        URL_API_BACKEND: "", perfilCliente: null, contaClienteAtiva: false, falhaContaCliente: false,
+        document: { getElementById: id => campos[id] },
+        atualizarTaxaEntrega(valor) { taxa = valor; },
+        fetch: async (_url, opcoes) => {
+            if (opcoes.method === "PUT") gravacao = JSON.parse(opcoes.body);
+            return { ok: true, json: async () => perfil };
+        },
+        console
+    };
+    vm.runInNewContext(trecho, contexto);
+    await contexto.carregarDadosConta(Promise.resolve());
+    assert.equal(contexto.contaClienteAtiva, true);
+    assert.equal(campos.nome.value, "Ana");
+    assert.equal(campos.endereco.value, "Rua A");
+    assert.equal(taxa, "Tijuca|6.00");
+    await contexto.salvarDadosDaConta("Ana", "123", "Rua B", "Tijuca", "Padaria", false);
+    assert.equal(gravacao.endereco, "Rua B");
+    assert.equal(gravacao.referencia, "Padaria");
+    await contexto.salvarDadosDaConta("Ana", "123", "RETIRADA", "Retirada", "", true);
+    assert.equal(gravacao.endereco, "Rua A");
+});
+
+test("repetir pedido usa preços atuais e bloqueia produtos indisponíveis", async () => {
+    const codigo = ler("conta.js");
+    const trecho = codigo.slice(codigo.indexOf("async function repetirPedido("), codigo.indexOf("async function carregarPedidos()"));
+    let disponivel = true;
+    let salvo;
+    const contexto = {
+        api: async rota => rota === "/api/cardapio"
+            ? [{ id: 8, nome: "Prato", categoria: "FRANGO", preco: 25, disponivel }]
+            : [{ nome: "Arroz", disponivel: true }],
+        confirm: () => true,
+        localStorage: { setItem: (chave, valor) => { salvo = { chave, valor }; } },
+        location: { href: "" }
+    };
+    vm.runInNewContext(trecho, contexto);
+    const pedido = { itens: JSON.stringify([{ id: "8-antigo", quantidade: 1, preco: 10,
+        acompanhamentos: ["Arroz"], itensSeparados: ["Farofa"] }]) };
+    await contexto.repetirPedido(pedido);
+    const item = Object.values(JSON.parse(salvo.valor))[0];
+    assert.equal(item.preco, 27);
+    assert.match(item.id, /^8-p-/);
+    assert.equal(contexto.location.href, "index.html");
+    disponivel = false;
+    salvo = null;
+    await assert.rejects(contexto.repetirPedido(pedido), /não está disponível/);
+    assert.equal(salvo, null);
+});

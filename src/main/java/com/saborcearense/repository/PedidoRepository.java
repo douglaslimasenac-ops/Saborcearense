@@ -43,12 +43,27 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
     List<Pedido> findByTelefone(String telefone);
 
     @Transactional(readOnly = true)
+    List<Pedido> findByContaClienteIdOrderByDataCriacaoDesc(Long contaClienteId);
+
+    @Transactional(readOnly = true)
+    @Query("select p from Pedido p where p.status not in :statuses and (p.historicoOcultoAdmin is null or p.historicoOcultoAdmin = false)")
+    List<Pedido> listarVisiveisAdmin(@Param("statuses") java.util.Collection<String> statuses);
+
+    @Transactional(readOnly = true)
     List<Pedido> findByImpressaoPendenteTrueOrderByIdAsc();
 
     @Modifying
     @Transactional
     @Query("delete from Pedido p where p.status in :statuses and p.dataCriacao < :limite "
-            + "and (p.impressaoPendente = false or p.impressaoPendente is null)")
+            + "and p.contaClienteId is null and (p.impressaoPendente = false or p.impressaoPendente is null)")
     int deleteByStatusInAndDataCriacaoBefore(@Param("statuses") List<String> statuses,
+            @Param("limite") LocalDateTime limite);
+
+    @Modifying
+    @Query("update Pedido p set p.historicoOcultoAdmin = true where p.status in :statuses "
+            + "and p.dataCriacao < :limite and p.contaClienteId is not null "
+            + "and (p.historicoOcultoAdmin is null or p.historicoOcultoAdmin = false) "
+            + "and (p.impressaoPendente = false or p.impressaoPendente is null)")
+    int ocultarHistoricoDeContas(@Param("statuses") List<String> statuses,
             @Param("limite") LocalDateTime limite);
 }

@@ -35,6 +35,7 @@ import com.saborcearense.repository.PedidoRepository;
 import com.saborcearense.repository.ChatMensagemRepository;
 import com.saborcearense.service.FuncionamentoRestauranteService;
 import com.saborcearense.service.NovoPedidoNotificador;
+import com.saborcearense.service.ContaClienteService;
 import com.saborcearense.service.ValidacaoItensSeparadosService;
 import com.saborcearense.security.AdminTokenService;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,7 +49,7 @@ public class PedidoController {
     @org.springframework.web.bind.annotation.GetMapping
     public java.util.List<com.saborcearense.model.Pedido> listarTodosOsPedidos() {
         // Altere 'pedidoRepository' para o nome exato do repositório injetado na sua classe
-        return pedidoRepository.findByStatusNotIn(java.util.List.of("AGUARDANDO_PAGAMENTO"));
+        return pedidoRepository.listarVisiveisAdmin(java.util.List.of("AGUARDANDO_PAGAMENTO"));
     }   
 
     @Autowired
@@ -71,6 +72,9 @@ public class PedidoController {
 
     @Autowired
     private AdminTokenService adminTokenService;
+
+    @Autowired
+    private ContaClienteService contaClienteService;
 
     @Value("${app.impressao-automatica.enabled:false}")
     private boolean impressaoAutomaticaHabilitada;
@@ -140,12 +144,15 @@ public class PedidoController {
    }
 
    @org.springframework.web.bind.annotation.DeleteMapping("/historico-antigo")
+   @Transactional
    public ResponseEntity<java.util.Map<String, Object>> apagarHistoricoAntigo() {
        LocalDateTime limite = LocalDateTime.now().minusDays(2);
+       int ocultados = pedidoRepository.ocultarHistoricoDeContas(
+               java.util.List.of("ENTREGUE", "CANCELADO"), limite);
        int quantidade = pedidoRepository.deleteByStatusInAndDataCriacaoBefore(
                java.util.List.of("ENTREGUE", "CANCELADO"), limite);
        return ResponseEntity.ok(java.util.Map.of(
-               "apagados", quantidade,
+               "apagados", quantidade + ocultados,
                "limite", limite));
    }
 
@@ -154,8 +161,12 @@ public class PedidoController {
            @Valid @org.springframework.web.bind.annotation.RequestPart("pedido") Pedido novoPedido,
            @org.springframework.web.bind.annotation.RequestPart(value = "comprovante", required = false) MultipartFile comprovante,
            @RequestParam(defaultValue = "false") boolean admin,
+           @org.springframework.web.bind.annotation.CookieValue(value = "sc_conta", required = false) String sessaoCliente,
+           @org.springframework.web.bind.annotation.RequestHeader(value = "X-Conta-Cliente", required = false) String marcadorCliente,
            @org.springframework.web.bind.annotation.RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String autorizacao) {
        verificarFuncionamento(admin, autorizacao);
+       if (!admin && sessaoCliente != null) ContaClienteController.validarMarcador(marcadorCliente);
+       associarConta(novoPedido, admin, sessaoCliente);
        anexarComprovante(novoPedido, comprovante);
        return respostaNovoPedido(salvarNovoPedido(novoPedido));
    }
@@ -164,9 +175,21 @@ public class PedidoController {
    public com.fasterxml.jackson.databind.node.ObjectNode receberNovoPedidoJson(
            @Valid @org.springframework.web.bind.annotation.RequestBody Pedido novoPedido,
            @RequestParam(defaultValue = "false") boolean admin,
+           @org.springframework.web.bind.annotation.CookieValue(value = "sc_conta", required = false) String sessaoCliente,
+           @org.springframework.web.bind.annotation.RequestHeader(value = "X-Conta-Cliente", required = false) String marcadorCliente,
            @org.springframework.web.bind.annotation.RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String autorizacao) {
        verificarFuncionamento(admin, autorizacao);
+       if (!admin && sessaoCliente != null) ContaClienteController.validarMarcador(marcadorCliente);
+       associarConta(novoPedido, admin, sessaoCliente);
        return respostaNovoPedido(salvarNovoPedido(novoPedido));
+   }
+
+   private void associarConta(Pedido pedido, boolean admin, String sessaoCliente) {
+       pedido.setContaClienteId(null);
+       if (!admin && sessaoCliente != null) {
+           var conta = contaClienteService.autenticar(sessaoCliente);
+           if (conta != null) pedido.setContaClienteId(conta.getId());
+       }
    }
 
    private com.fasterxml.jackson.databind.node.ObjectNode respostaNovoPedido(Pedido pedido) {

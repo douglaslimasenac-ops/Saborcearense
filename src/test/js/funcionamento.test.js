@@ -185,6 +185,8 @@ test("checkout impede envio quando o restaurante é fechado manualmente", async 
         envioEmAndamento: false,
         modoPedidoAdmin: false,
         preparacaoCategoriasCarrinho: Promise.resolve(),
+        preparacaoContaCliente: Promise.resolve(),
+        falhaContaCliente: false,
         localStorage: { getItem: () => "token-admin" },
         sessionStorage: { getItem: () => null },
         fetch: async url => {
@@ -210,6 +212,8 @@ test("checkout respeita fechamento automático mesmo com sessão administrativa"
         envioEmAndamento: false,
         modoPedidoAdmin: false,
         preparacaoCategoriasCarrinho: Promise.resolve(),
+        preparacaoContaCliente: Promise.resolve(),
+        falhaContaCliente: false,
         localStorage: { getItem: () => "token-admin" },
         sessionStorage: { getItem: () => null },
         fetch: async url => {

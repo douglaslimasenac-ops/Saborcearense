@@ -77,6 +77,13 @@ class FluxosAplicativoTest {
     }
 
     @Test
+    void cadastroDeClientesIndisponivelSemConfiguracaoDeEmail() throws Exception {
+        mvc.perform(post("/api/conta/auth/cadastro").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"cliente@example.test\"}"))
+                .andExpect(status().isServiceUnavailable());
+    }
+
+    @Test
     void rejeitaNovosPedidosComPagamentoOnline() throws Exception {
         String online = PEDIDO.replace("\"formaPagamento\":\"Pix\"", "\"formaPagamento\":\" online \"");
         mvc.perform(post("/api/pedidos").contentType(MediaType.APPLICATION_JSON).content(online))
