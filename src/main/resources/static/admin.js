@@ -1898,9 +1898,11 @@ function renderizarCupomIFood(pedido, janelaImpressao) {
     }
     var pagamentoFinal = (pedido.formaPagamento || "Não informado").toUpperCase();
     
-    var dataAgora = new Date();
-    var dataFinal = dataAgora.toLocaleDateString("pt-BR");
-    var horaFinal = dataAgora.toLocaleTimeString("pt-BR", {hour: "2-digit", minute:"2-digit"});
+    var dataRecebimento = String(pedido.dataCriacaoRestaurante || "")
+        .match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/);
+    var recebidoEm = dataRecebimento
+        ? `${dataRecebimento[3]}/${dataRecebimento[2]}/${dataRecebimento[1]} às ${dataRecebimento[4]}`
+        : "Não disponível";
 
     var containerPrincipal = janelaImpressao.document.createElement("div");
 
@@ -1911,7 +1913,7 @@ function renderizarCupomIFood(pedido, janelaImpressao) {
 
     var elCabecalho = janelaImpressao.document.createElement("div");
     elCabecalho.className = "text-center";
-    elCabecalho.innerHTML = "<div class='titulo-loja'>🌵 SABOR CEARENSE 🌵</div><div class='subtitulo-loja'>Comida Caseira Legítima</div><div class='divider-dashed'></div><div class='subtitulo-loja'>Não vale como nota fiscal</div><div class='id-pedido'>PEDIDO #" + numeroExibicaoPedido(pedido) + "</div><div class='subtitulo-loja'>Data: " + dataFinal + " - Hora: " + horaFinal + "</div>";
+    elCabecalho.innerHTML = "<div class='titulo-loja'>🌵 SABOR CEARENSE 🌵</div><div class='subtitulo-loja'>Comida Caseira Legítima</div><div class='divider-dashed'></div><div class='subtitulo-loja'>Não vale como nota fiscal</div><div class='id-pedido'>PEDIDO #" + numeroExibicaoPedido(pedido) + "</div><div class='subtitulo-loja'>Recebido: " + recebidoEm + "</div>";
     containerPrincipal.appendChild(elCabecalho);
 
     if (tipoServico === "ENTREGA") {

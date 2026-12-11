@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.LocalDateTime;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.io.ByteArrayInputStream;
 import java.util.HashMap;
 import java.util.zip.ZipInputStream;
@@ -53,6 +54,29 @@ class ImpressaoControllerTest {
     void iniciar() {
         funcionamento.alterar(true);
         auth = "Bearer " + tokens.authenticate("admin", "teste-local");
+    }
+
+    @Test
+    void horarioDeRecebimentoEstaDisponivelNaFilaENoPainelNoFusoDoRestaurante() throws Exception {
+        LocalDateTime antes = LocalDateTime.now(ZoneId.of("America/Sao_Paulo"));
+        String conteudo = """
+                {"clienteNome":"Cliente","telefone":"123","endereco":"RETIRADA",
+                "formaPagamento":"Pix","valorTotal":25,"dataCriacao":"2000-01-01T00:00:00",
+                "itens":"[{\\"nome\\":\\"Prato\\",\\"quantidade\\":1,\\"preco\\":25}]"}
+                """;
+        String resposta = mvc.perform(post("/api/pedidos").contentType(MediaType.APPLICATION_JSON).content(conteudo))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        LocalDateTime depois = LocalDateTime.now(ZoneId.of("America/Sao_Paulo"));
+        var pedido = mapper.readTree(resposta);
+        LocalDateTime recebido = LocalDateTime.parse(pedido.get("dataCriacaoRestaurante").asText());
+        org.junit.jupiter.api.Assertions.assertFalse(recebido.isBefore(antes));
+        org.junit.jupiter.api.Assertions.assertFalse(recebido.isAfter(depois));
+        long id = pedido.get("id").asLong();
+        String valor = pedido.get("dataCriacaoRestaurante").asText();
+        for (String endpoint : java.util.List.of("/api/admin/impressao/pendentes", "/api/pedidos/ativos")) {
+            mvc.perform(get(endpoint).header("Authorization", auth)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$[?(@.id == " + id + ")].dataCriacaoRestaurante").value(valor));
+        }
     }
 
     @Test

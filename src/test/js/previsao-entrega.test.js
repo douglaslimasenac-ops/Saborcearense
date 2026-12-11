@@ -83,6 +83,20 @@ test("renderizador compartilhado mantém o conteúdo e o estilo da impressão ma
     assert.match(financeiro.innerHTML, /Troco para R\$ 50,00 \(troco: R\$ 20,00\)/);
 });
 
+test("impressão manual e automática exibem o recebimento, não o horário da impressão", () => {
+    const pedido = { id: 123, endereco: "RETIRADA", dataCriacaoRestaurante: "2026-10-28T09:35:12" };
+    for (const direta of [false, true]) {
+        const cabecalho = imprimirPedido(pedido, direta).find(elemento => (elemento.innerHTML || "").includes("PEDIDO #"));
+        assert.match(cabecalho.innerHTML, /Recebido: 28\/10\/2026 às 09:35/);
+        assert.doesNotMatch(cabecalho.innerHTML, /29\/10\/2026|12:00/);
+    }
+});
+
+test("comanda informa quando o horário de recebimento não está disponível", () => {
+    const cabecalho = imprimirPedido({ id: 123, endereco: "RETIRADA" })[1];
+    assert.match(cabecalho.innerHTML, /Recebido: Não disponível/);
+});
+
 function previsaoPedido(pedido) {
     return imprimirPedido(pedido).find(elemento =>
         elemento.children.some(filho => filho.textContent === "Previsão de entrega")

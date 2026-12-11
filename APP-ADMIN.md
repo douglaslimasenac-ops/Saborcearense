@@ -15,7 +15,9 @@ Os nomes das opções variam conforme a versão do navegador. O aplicativo abrir
 
 O aplicativo precisa de internet para entrar, consultar e atualizar pedidos. Se a conexão cair, uma mensagem será exibida; ao abrir o painel sem rede, aparece uma página para tentar novamente. Pedidos, credenciais e respostas da API não são armazenados no cache offline do aplicativo.
 
-O aplicativo web não cria bolinha flutuante sobre outros aplicativos, nem garante alertas em segundo plano quando está fechado ou minimizado. A impressão automática é independente: requer o agente Windows e a configuração descritos em [instruções de impressão](impressao/INSTRUCOES.md). A impressão manual pelo painel permanece disponível.
+O aplicativo web não cria bolinha flutuante sobre outros aplicativos, nem garante alertas em segundo plano quando está fechado ou minimizado. A impressão automática é independente: requer o agente Windows e a configuração descritos em [instruções de impressão](impressao/INSTRUCOES.md). A impressão manual pelo painel permanece disponível. Ambas exibem a data e o horário em que o pedido foi recebido, no fuso de São Paulo.
+
+Os horários antigos foram gravados sem informação de fuso. Caso o fuso do servidor tenha mudado desde o registro, a conversão desses pedidos pode ficar incorreta.
 
 ## Cardápio e pedido administrativo
 

@@ -2,8 +2,10 @@ package com.saborcearense.model;
 
 import jakarta.persistence.*;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -124,6 +126,11 @@ public class Pedido {
     public void setBairroEntrega(String bairroEntrega) { this.bairroEntrega = bairroEntrega; }
     public LocalDateTime getDataCriacao() { return dataCriacao; }
     public void setDataCriacao(LocalDateTime dataCriacao) { this.dataCriacao = dataCriacao; }
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    public LocalDateTime getDataCriacaoRestaurante() {
+        return dataCriacao == null ? null : dataCriacao.atZone(ZoneId.systemDefault())
+                .withZoneSameInstant(ZoneId.of("America/Sao_Paulo")).toLocalDateTime();
+    }
     public LocalDateTime getPrevisaoEntregaInicio() { return previsaoEntregaInicio; }
     public void setPrevisaoEntregaInicio(LocalDateTime previsaoEntregaInicio) { this.previsaoEntregaInicio = previsaoEntregaInicio; }
     public LocalDateTime getPrevisaoEntregaFim() { return previsaoEntregaFim; }
