@@ -36,10 +36,12 @@
             <button type="submit">Entrar</button>
         </form>
         <h2>Criar conta</h2>
-        <p>Enviaremos um link para confirmar seu e-mail e criar sua senha.</p>
+        <p>O e-mail não será confirmado por enquanto. Guarde sua senha: a recuperação não está disponível para contas criadas assim.</p>
         <form id="form-cadastro">
             <label>E-mail <input name="email" type="email" maxlength="254" autocomplete="email" required></label>
-            <button type="submit">Enviar link de cadastro</button>
+            <label>Senha <input name="senha" type="password" minlength="8" autocomplete="new-password" required></label>
+            <label>Repita a senha <input name="repeticao" type="password" minlength="8" autocomplete="new-password" required></label>
+            <button type="submit">Criar conta</button>
         </form>
         <h2>Esqueci minha senha</h2>
         <form id="form-recuperar">
@@ -78,6 +80,6 @@
         <section><h2>Escolher favoritos</h2><div id="catalogo"></div></section>
     </div>
 </main>
-<script src="conta.js?v=1"></script>
+<script src="conta.js?v=2"></script>
 </body>
 </html>

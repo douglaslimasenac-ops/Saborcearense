@@ -66,9 +66,9 @@ public class ContaClienteController {
             java.math.BigDecimal valorTotal, String itens) {}
 
     @PostMapping("/auth/cadastro")
-    public ResponseEntity<Void> cadastrar(@Valid @RequestBody EmailRequest dados) {
-        service.cadastrar(dados.email());
-        return ResponseEntity.accepted().build();
+    public ResponseEntity<Void> cadastrar(@Valid @RequestBody LoginRequest dados) {
+        service.cadastrar(dados.email(), dados.senha());
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/auth/confirmar")

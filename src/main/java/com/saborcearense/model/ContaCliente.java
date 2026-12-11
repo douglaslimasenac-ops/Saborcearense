@@ -30,6 +30,8 @@ public class ContaCliente {
     @Column(nullable = false)
     private boolean emailConfirmado;
 
+    private Boolean cadastroSemConfirmacao;
+
     @Column(length = 150)
     private String nome;
 
@@ -57,6 +59,8 @@ public class ContaCliente {
     public void setSenhaHash(String senhaHash) { this.senhaHash = senhaHash; }
     public boolean isEmailConfirmado() { return emailConfirmado; }
     public void setEmailConfirmado(boolean emailConfirmado) { this.emailConfirmado = emailConfirmado; }
+    public Boolean getCadastroSemConfirmacao() { return cadastroSemConfirmacao; }
+    public void setCadastroSemConfirmacao(Boolean cadastroSemConfirmacao) { this.cadastroSemConfirmacao = cadastroSemConfirmacao; }
     public String getNome() { return nome; }
     public void setNome(String nome) { this.nome = nome; }
     public String getTelefone() { return telefone; }

@@ -29,7 +29,7 @@ function paginaConta(fragmento, chamadas) {
         fetch: async (url, opcoes) => {
             chamadas.push({ url, opcoes });
             if (url === "/api/conta/perfil") return { ok: false, status: 401 };
-            return { ok: true, status: url.endsWith("/cadastro") ? 202 : 204 };
+            return { ok: true, status: 204 };
         },
         console
     };
@@ -37,14 +37,23 @@ function paginaConta(fragmento, chamadas) {
     return { campos, urlLimpa };
 }
 
-test("cadastro solicita somente o e-mail e informa o envio do link", async () => {
+test("cadastro envia e-mail e senha sem solicitar confirmação por e-mail", async () => {
     const chamadas = [];
     const { campos } = paginaConta("", chamadas);
-    campos["form-cadastro"].values.email = "cliente@example.test";
+    campos["form-cadastro"].values = { email: "cliente@example.test", senha: "minha-senha", repeticao: "minha-senha" };
     await campos["form-cadastro"].eventos.submit({ preventDefault() {} });
     const envio = chamadas.find(chamada => chamada.url === "/api/conta/auth/cadastro");
-    assert.deepEqual(JSON.parse(envio.opcoes.body), { email: "cliente@example.test" });
-    assert.match(campos.mensagem.textContent, /link/);
+    assert.deepEqual(JSON.parse(envio.opcoes.body), { email: "cliente@example.test", senha: "minha-senha" });
+    assert.match(campos.mensagem.textContent, /Conta criada/);
+});
+
+test("cadastro não envia senhas diferentes", async () => {
+    const chamadas = [];
+    const { campos } = paginaConta("", chamadas);
+    campos["form-cadastro"].values = { email: "cliente@example.test", senha: "minha-senha", repeticao: "outra-senha" };
+    await campos["form-cadastro"].eventos.submit({ preventDefault() {} });
+    assert.equal(chamadas.some(chamada => chamada.url === "/api/conta/auth/cadastro"), false);
+    assert.match(campos.mensagem.textContent, /não coincidem/);
 });
 
 test("confirmação remove o token da barra e envia a senha escolhida pelo titular", async () => {

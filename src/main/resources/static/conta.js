@@ -20,7 +20,8 @@ async function api(url, opcoes = {}) {
     });
     if (!resposta.ok) {
         const erro = new Error(resposta.status === 401 ? "Entre novamente na sua conta."
-            : resposta.status === 503 ? "O cadastro ainda não está disponível. Tente novamente mais tarde."
+            : resposta.status === 409 ? "Este e-mail já está cadastrado. Entre na sua conta."
+            : resposta.status === 503 ? "Serviço temporariamente indisponível. Tente novamente mais tarde."
             : "Não foi possível concluir a operação. Confira os dados e tente novamente.");
         erro.status = resposta.status;
         throw erro;
@@ -53,12 +54,18 @@ registrarFormulario("form-login", async dados => {
     avisar("Você entrou na sua conta.");
 });
 
-for (const [id, rota] of [["form-cadastro", "cadastro"], ["form-recuperar", "recuperar"]]) {
-    registrarFormulario(id, async dados => {
-        await api(`/api/conta/auth/${rota}`, { method: "POST", body: JSON.stringify({ email: dados.get("email") }) });
-        avisar("Se o e-mail puder ser usado nesta solicitação, enviaremos um link. Confira também o spam.");
-    });
-}
+registrarFormulario("form-cadastro", async dados => {
+    if (dados.get("senha") !== dados.get("repeticao")) throw new Error("As senhas não coincidem.");
+    await api("/api/conta/auth/cadastro", { method: "POST",
+        body: JSON.stringify({ email: dados.get("email"), senha: dados.get("senha") }) });
+    document.getElementById("form-cadastro").reset();
+    avisar("Conta criada. Entre com seu e-mail e sua senha.");
+});
+
+registrarFormulario("form-recuperar", async dados => {
+    await api("/api/conta/auth/recuperar", { method: "POST", body: JSON.stringify({ email: dados.get("email") }) });
+    avisar("Se o e-mail puder ser usado nesta solicitação, enviaremos um link. Confira também o spam.");
+});
 
 const fragmento = new URLSearchParams(location.hash.slice(1));
 const acaoToken = fragmento.has("confirmar") ? "confirmar" : fragmento.has("redefinir") ? "redefinir" : null;

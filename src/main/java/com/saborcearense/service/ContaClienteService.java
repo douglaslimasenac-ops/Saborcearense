@@ -51,19 +51,17 @@ public class ContaClienteService {
     }
 
     @Transactional
-    public void cadastrar(String endereco) {
-        validarConfiguracaoEmail();
+    public void cadastrar(String endereco, String senha) {
+        validarSenha(senha);
         String normalizado = normalizarEmail(endereco);
-        ContaCliente conta = contas.findByEmail(normalizado).orElse(null);
-        if (conta != null) {
-            if (!conta.isEmailConfirmado()) enviarToken(conta, CONFIRMACAO);
-            return;
+        if (contas.findByEmail(normalizado).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "E-mail já cadastrado");
         }
-        conta = new ContaCliente();
+        ContaCliente conta = new ContaCliente();
         conta.setEmail(normalizado);
-        conta.setSenhaHash(senhaFicticia);
+        conta.setSenhaHash(senhas.encode(senha));
+        conta.setCadastroSemConfirmacao(true);
         contas.saveAndFlush(conta);
-        enviarToken(conta, CONFIRMACAO);
     }
 
     @Transactional
@@ -82,8 +80,8 @@ public class ContaClienteService {
         ContaCliente conta = contas.findByEmail(normalizarEmail(endereco)).orElse(null);
         boolean senhaValida = senha != null && senha.getBytes(StandardCharsets.UTF_8).length <= 72
                 && senhas.matches(senha, conta == null ? senhaFicticia : conta.getSenhaHash());
-        if (conta == null || !conta.isEmailConfirmado() || !senhaValida) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "E-mail ou senha inválidos, ou e-mail não confirmado");
+        if (conta == null || !acessoLiberado(conta) || !senhaValida) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "E-mail ou senha inválidos");
         }
         return criarCredencial(conta.getId(), SESSAO, Duration.ofDays(30));
     }
@@ -97,7 +95,7 @@ public class ContaClienteService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sessão expirada");
         }
         return contas.findById(credencial.getContaId())
-                .filter(ContaCliente::isEmailConfirmado)
+                .filter(ContaClienteService::acessoLiberado)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sessão inválida"));
     }
 
@@ -109,8 +107,10 @@ public class ContaClienteService {
     @Transactional
     public void solicitarRecuperacao(String endereco) {
         validarConfiguracaoEmail();
-        contas.findByEmail(normalizarEmail(endereco)).ifPresent(conta ->
-                enviarToken(conta, conta.isEmailConfirmado() ? REDEFINICAO : CONFIRMACAO));
+        contas.findByEmail(normalizarEmail(endereco)).ifPresent(conta -> {
+            if (conta.isEmailConfirmado()) enviarToken(conta, REDEFINICAO);
+            else if (!Boolean.TRUE.equals(conta.getCadastroSemConfirmacao())) enviarToken(conta, CONFIRMACAO);
+        });
     }
 
     @Transactional
@@ -188,6 +188,10 @@ public class ContaClienteService {
 
     private static String normalizarEmail(String email) {
         return email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean acessoLiberado(ContaCliente conta) {
+        return conta.isEmailConfirmado() || Boolean.TRUE.equals(conta.getCadastroSemConfirmacao());
     }
 
     private static void validarSenha(String senha) {

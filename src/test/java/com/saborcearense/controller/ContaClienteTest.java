@@ -2,8 +2,10 @@ package com.saborcearense.controller;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -28,6 +30,7 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +38,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.saborcearense.repository.PedidoRepository;
 import com.saborcearense.repository.ItemCardapioRepository;
+import com.saborcearense.repository.ContaClienteRepository;
+import com.saborcearense.model.ContaCliente;
 import com.saborcearense.model.Produto;
 import com.saborcearense.service.FuncionamentoRestauranteService;
 
@@ -55,6 +60,7 @@ class ContaClienteTest {
     @Autowired private FuncionamentoRestauranteService funcionamento;
     @Autowired private PedidoRepository pedidos;
     @Autowired private ItemCardapioRepository produtos;
+    @Autowired private ContaClienteRepository contas;
     @MockBean private JavaMailSender email;
 
     @BeforeEach
@@ -64,14 +70,8 @@ class ContaClienteTest {
 
     @Test
     void contaProtegeDadosEConservaHistoricoAoLimparPainel() throws Exception {
-        String confirmacao = cadastrar("cliente@example.test");
-        mvc.perform(post("/api/conta/auth/login").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"cliente@example.test\",\"senha\":\"minha-senha\"}"))
-                .andExpect(status().isUnauthorized());
-        confirmar(confirmacao);
-        mvc.perform(post("/api/conta/auth/confirmar").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"token\":\"" + confirmacao + "\",\"senha\":\"outra-senha\"}"))
-                .andExpect(status().isBadRequest());
+        cadastrar("cliente@example.test");
+        verifyNoInteractions(email);
         Cookie conta = entrar("cliente@example.test");
 
         mvc.perform(put("/api/conta/perfil").cookie(conta).contentType(MediaType.APPLICATION_JSON)
@@ -110,8 +110,7 @@ class ContaClienteTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].numeroPedido").value(numero));
         mvc.perform(get("/api/conta/pedidos")).andExpect(status().isUnauthorized());
-        String confirmacaoOutra = cadastrar("outra-conta@example.test");
-        confirmar(confirmacaoOutra);
+        cadastrar("outra-conta@example.test");
         Cookie outraConta = entrar("outra-conta@example.test");
         mvc.perform(get("/api/conta/pedidos").cookie(outraConta))
                 .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(0)));
@@ -138,15 +137,17 @@ class ContaClienteTest {
 
     @Test
     void redefinicaoDeSenhaRevogaSessoes() throws Exception {
-        String confirmacao = cadastrar("outra@example.test");
-        confirmar(confirmacao);
+        cadastrar("outra@example.test");
+        ContaCliente verificada = contas.findByEmail("outra@example.test").orElseThrow();
+        verificada.setEmailConfirmado(true);
+        contas.saveAndFlush(verificada);
         Cookie conta = entrar("outra@example.test");
         mvc.perform(post("/api/conta/auth/recuperar").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"outra@example.test\"}"))
                 .andExpect(status().isAccepted());
         ArgumentCaptor<SimpleMailMessage> mensagens = ArgumentCaptor.forClass(SimpleMailMessage.class);
-        verify(email, org.mockito.Mockito.times(2)).send(mensagens.capture());
-        Matcher matcher = Pattern.compile("#redefinir=([0-9a-f]{64})").matcher(mensagens.getAllValues().get(1).getText());
+        verify(email).send(mensagens.capture());
+        Matcher matcher = Pattern.compile("#redefinir=([0-9a-f]{64})").matcher(mensagens.getValue().getText());
         assertTrue(matcher.find());
         String corpo = "{\"token\":\"" + matcher.group(1) + "\",\"senha\":\"nova-senha\"}";
         mvc.perform(post("/api/conta/auth/redefinir").contentType(MediaType.APPLICATION_JSON).content(corpo))
@@ -156,15 +157,44 @@ class ContaClienteTest {
                 .andExpect(status().isBadRequest());
     }
 
-    private String cadastrar(String endereco) throws Exception {
+    @Test
+    void cadastroSemConfirmacaoProtegeSenhaERecusaDuplicatas() throws Exception {
         mvc.perform(post("/api/conta/auth/cadastro").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"" + endereco + "\"}")).andExpect(status().isAccepted());
-        ArgumentCaptor<SimpleMailMessage> mensagem = ArgumentCaptor.forClass(SimpleMailMessage.class);
-        verify(email, org.mockito.Mockito.atLeastOnce()).send(mensagem.capture());
-        var mensagens = mensagem.getAllValues();
-        Matcher matcher = Pattern.compile("#confirmar=([0-9a-f]{64})").matcher(mensagens.get(mensagens.size() - 1).getText());
-        assertTrue(matcher.find());
-        return matcher.group(1);
+                .content("{\"email\":\"cliente@example.test\",\"senha\":\"curta\"}"))
+                .andExpect(status().isBadRequest());
+        cadastrar("cliente@example.test");
+        ContaCliente conta = contas.findByEmail("cliente@example.test").orElseThrow();
+        assertFalse(conta.isEmailConfirmado());
+        assertTrue(Boolean.TRUE.equals(conta.getCadastroSemConfirmacao()));
+        assertTrue(new BCryptPasswordEncoder().matches("minha-senha", conta.getSenhaHash()));
+        mvc.perform(post("/api/conta/auth/cadastro").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"CLIENTE@example.test\",\"senha\":\"outra-senha\"}"))
+                .andExpect(status().isConflict());
+        entrar("cliente@example.test");
+        mvc.perform(post("/api/conta/auth/recuperar").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"cliente@example.test\"}"))
+                .andExpect(status().isAccepted());
+        verifyNoInteractions(email);
+    }
+
+    @Test
+    void cadastroAntigoPendenteNaoPermiteSenhaFicticia() throws Exception {
+        ContaCliente pendente = new ContaCliente();
+        pendente.setEmail("pendente@example.test");
+        pendente.setSenhaHash(new BCryptPasswordEncoder().encode("senha-ficticia-para-comparacao"));
+        contas.saveAndFlush(pendente);
+        mvc.perform(post("/api/conta/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"pendente@example.test\",\"senha\":\"senha-ficticia-para-comparacao\"}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/conta/auth/cadastro").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"pendente@example.test\",\"senha\":\"outra-senha\"}"))
+                .andExpect(status().isConflict());
+    }
+
+    private void cadastrar(String endereco) throws Exception {
+        mvc.perform(post("/api/conta/auth/cadastro").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + endereco + "\",\"senha\":\"minha-senha\"}"))
+                .andExpect(status().isNoContent());
     }
 
     private Produto pratoDoDia(String nome, String dia) {
@@ -174,12 +204,6 @@ class ContaClienteTest {
         produto.setDiaSemana(dia);
         produto.setPreco(BigDecimal.TEN);
         return produtos.saveAndFlush(produto);
-    }
-
-    private void confirmar(String token) throws Exception {
-        mvc.perform(post("/api/conta/auth/confirmar").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"token\":\"" + token + "\",\"senha\":\"minha-senha\"}"))
-                .andExpect(status().isNoContent());
     }
 
     private Cookie entrar(String endereco) throws Exception {

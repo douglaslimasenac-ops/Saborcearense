@@ -77,8 +77,14 @@ class FluxosAplicativoTest {
     }
 
     @Test
-    void cadastroDeClientesIndisponivelSemConfiguracaoDeEmail() throws Exception {
+    void cadastroFuncionaSemEmailMasRecuperacaoPermaneceIndisponivel() throws Exception {
         mvc.perform(post("/api/conta/auth/cadastro").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"cliente@example.test\",\"senha\":\"minha-senha\"}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(post("/api/conta/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"cliente@example.test\",\"senha\":\"minha-senha\"}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(post("/api/conta/auth/recuperar").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"cliente@example.test\"}"))
                 .andExpect(status().isServiceUnavailable());
     }
