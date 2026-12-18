@@ -71,6 +71,73 @@ test("histórico mostra primeiro os pedidos mais recentes", () => {
     assert.deepEqual(ids, [2, 1]);
 });
 
+test("impressão discrimina o valor dos talheres extras e soma no subtotal", () => {
+    const { contexto } = criarPainel();
+    function elemento(tag) {
+        return {
+            tagName: tag,
+            children: [],
+            style: {},
+            appendChild(child) { this.children.push(child); },
+            querySelector(seletor) {
+                if (this.tagName === "table" && seletor === "tbody") {
+                    if (!this.tbody) this.tbody = elemento("tbody");
+                    return this.tbody;
+                }
+                return null;
+            }
+        };
+    }
+    const documento = {
+        head: elemento("head"),
+        body: elemento("body"),
+        createElement: elemento,
+        getElementById() { return null; }
+    };
+    contexto.document = documento;
+    contexto.obterItensPedido = pedidoAtual => JSON.parse(pedidoAtual.itens);
+    contexto.numeroExibicaoPedido = () => 123;
+    const janela = { document: documento };
+    const pedido = {
+        endereco: "RETIRADA NO ESTABELECIMENTO",
+        formaPagamento: "Pix",
+        valorTotal: 76,
+        itens: JSON.stringify([
+            {
+                nome: "Prato — SEPARADO: Arroz, Farofa — TALHERES: 3",
+                quantidade: 2,
+                preco: 28,
+                itensSeparados: ["Arroz", "Farofa"],
+                adicionalSeparados: 4,
+                querTalher: true,
+                talheresExtras: 2,
+                adicionalTalheres: 4
+            },
+            { nome: "Prato simples", quantidade: 1, preco: 20, querTalher: false, talheresExtras: 0 }
+        ])
+    };
+
+    contexto.renderizarCupomIFood(pedido, janela);
+
+    const elementos = [];
+    function percorrer(elementoAtual) {
+        elementos.push(elementoAtual);
+        elementoAtual.children.forEach(percorrer);
+        if (elementoAtual.tbody) percorrer(elementoAtual.tbody);
+    }
+    percorrer(documento.body);
+    const linhas = elementos.find(elementoAtual => elementoAtual.tagName === "tbody").children;
+    assert.match(linhas[0].innerHTML, /R\$ 40,00/);
+    assert.match(linhas[1].innerHTML, /R\$ 8,00/);
+    assert.match(linhas[2].innerHTML, /R\$ 8,00/);
+    assert.match(linhas[2].innerHTML, /Talheres: 3/);
+    assert.match(linhas[3].innerHTML, /PRATO SIMPLES/);
+    assert.doesNotMatch(linhas[3].innerHTML, /talher/i);
+    const fechamento = elementos.find(elementoAtual => String(elementoAtual.innerHTML).includes("linha-total"));
+    assert.match(fechamento.innerHTML, /Subtotal.*R\$ 76,00/);
+    assert.match(fechamento.innerHTML, /TOTAL.*R\$ 76,00/);
+});
+
 test("falha ao carregar histórico é exibida e removida após recuperação", async () => {
     const { contexto, elementos } = criarPainel();
     const erro = { hidden: true, textContent: "" };

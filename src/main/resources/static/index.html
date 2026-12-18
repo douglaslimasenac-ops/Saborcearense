@@ -260,6 +260,8 @@ window.editarAcompanhamentos = function(chaveCodificada, nomeCodificado, preco, 
         chaveId: chaveId,
         selecionados: selecionados,
         itensSeparados: itemAtual && itemAtual.itensSeparados ? itemAtual.itensSeparados : [],
+        talheresExtras: itemAtual && itemAtual.talheresExtras != null ? itemAtual.talheresExtras : 0,
+        querTalher: itemAtual && itemAtual.querTalher === true,
         precoBase: itemAtual && itemAtual.precoBase != null ? itemAtual.precoBase : preco,
         quantidade: quantidade
     });
@@ -319,6 +321,28 @@ function abrirModalAcompanhamentos(id, mudanca, nome, preco, edicao) {
                 ${renderizarOpcoesAcompanhamento()}
             </div>
             <div class="acompanhamentos-selecao-status"><span id="contador-acomp">0</span>/2 selecionados</div>
+            <div class="talheres">
+                <p class="talheres-pergunta"><strong>🍴 Como deseja receber?</strong></p>
+                <div class="talheres-opcoes" role="radiogroup" aria-label="Opção de talheres">
+                    <label class="talheres-escolha" for="talher-com">
+                        <input type="radio" name="opcao-talher" id="talher-com" value="com">
+                        <span><strong>Enviar com talher</strong><small>1 talher grátis por quentinha</small></span>
+                    </label>
+                    <label class="talheres-escolha" for="talher-sem">
+                        <input type="radio" name="opcao-talher" id="talher-sem" value="sem">
+                        <span><strong>Enviar sem talher</strong></span>
+                    </label>
+                </div>
+                <div class="talheres-conteudo" id="opcoes-talheres" hidden>
+                    <p>Esta quentinha inclui <strong>1 talher grátis</strong>. Cada talher adicional custa <strong>R$ 2,00</strong>.</p>
+                    <div class="talheres-controle">
+                        <button type="button" id="talheres-menos" aria-label="Diminuir talheres">−</button>
+                        <span><strong id="talheres-quantidade">1</strong> talher(es)</span>
+                        <button type="button" id="talheres-mais" aria-label="Aumentar talheres">+</button>
+                    </div>
+                    <div id="total-talheres" class="talheres-total" aria-live="polite"></div>
+                </div>
+            </div>
             <details class="separados">
                 <summary><strong>📦 Quer algum item separado?</strong><small>Opcional · R$ 2,00 por item separado</small></summary>
                 <div class="separados-conteudo">
@@ -344,6 +368,36 @@ function abrirModalAcompanhamentos(id, mudanca, nome, preco, edicao) {
     var listaSeparados = modal.querySelector("#lista-separados");
     var outrosSeparados = [];
     var selecionadosSeparados = edicao ? edicao.itensSeparados.slice() : [];
+    var talheresExtras = edicao ? Number(edicao.talheresExtras || 0) : 0;
+    var querTalher = edicao ? edicao.querTalher === true || talheresExtras > 0 : false;
+    function atualizarTalheres() {
+        talheresExtras = Math.max(0, Math.min(20, talheresExtras));
+        modal.querySelector("#opcoes-talheres").hidden = !querTalher;
+        modal.querySelector("#talheres-quantidade").textContent = talheresExtras + 1;
+        modal.querySelector("#talheres-menos").disabled = talheresExtras === 0;
+        var textoExtras = talheresExtras === 0
+            ? "Sem cobrança adicional"
+            : "Adicional: R$ " + (talheresExtras * 2).toFixed(2).replace(".", ",");
+        modal.querySelector("#total-talheres").textContent = textoExtras;
+        atualizarTotalSeparados();
+    }
+    modal.querySelector("#talher-com").checked = querTalher;
+    modal.querySelector("#talher-sem").checked = !querTalher;
+    modal.querySelectorAll('input[name="opcao-talher"]').forEach(function(opcao) {
+        opcao.onchange = function() {
+            querTalher = modal.querySelector("#talher-com").checked;
+            if (!querTalher) talheresExtras = 0;
+            atualizarTalheres();
+        };
+    });
+    modal.querySelector("#talheres-menos").onclick = function() {
+        talheresExtras--;
+        atualizarTalheres();
+    };
+    modal.querySelector("#talheres-mais").onclick = function() {
+        talheresExtras++;
+        atualizarTalheres();
+    };
     var fixosSeparados = ["Arroz", "Feijão", "Farofa"];
     var nomesAcompanhamentos = acompanhamentosDisponiveis.map(function(item) { return item.nome; });
     outrosSeparados = selecionadosSeparados.filter(function(item) {
@@ -391,7 +445,8 @@ function abrirModalAcompanhamentos(id, mudanca, nome, preco, edicao) {
             botao.onclick = function() { outrosSeparados.splice(indice, 1); atualizarTotalSeparados(); };
             listaOutros.appendChild(botao);
         });
-        modal.querySelector("#total-separados").textContent = "Adicional por prato: R$ " + (obterSeparados().length * 2).toFixed(2).replace(".", ",");
+        var adicionalSeparados = obterSeparados().length * 2;
+        modal.querySelector("#total-separados").textContent = "Adicional por prato: R$ " + adicionalSeparados.toFixed(2).replace(".", ",");
     }
     modal.querySelector("#adicionar-separado").onclick = function() {
         var campo = modal.querySelector("#outro-separado");
@@ -429,6 +484,7 @@ function abrirModalAcompanhamentos(id, mudanca, nome, preco, edicao) {
     modal.querySelector("#contador-acomp").textContent =
         modal.querySelectorAll("#lista-opcoes-acomp input:checked").length;
     atualizarSeparados();
+    atualizarTalheres();
 
     // Ação do Botão Cancelar
     modal.querySelector("#btn-cancelar-acomp").onclick = function() { modal.remove(); };
@@ -455,10 +511,11 @@ function abrirModalAcompanhamentos(id, mudanca, nome, preco, edicao) {
         }
         var separados = obterSeparados();
         if (separados.length > 0) nomeItemComAcomp += " — SEPARADO: " + separados.join(", ");
+        if (querTalher) nomeItemComAcomp += " — TALHERES: " + (talheresExtras + 1);
         var precoBase = edicao ? Number(edicao.precoBase) : Number(preco);
-        var precoFinal = (Math.round(precoBase * 100) + separados.length * 200) / 100;
-        var chave = acompanhamentos.length || separados.length
-            ? id + "-p-" + encodeURIComponent(JSON.stringify([acompanhamentos, separados]))
+        var precoFinal = (Math.round(precoBase * 100) + separados.length * 200 + talheresExtras * 200) / 100;
+        var chave = acompanhamentos.length || separados.length || querTalher
+            ? id + "-p-" + encodeURIComponent(JSON.stringify([acompanhamentos, separados, querTalher, talheresExtras]))
             : id;
 
         if (edicao) {
@@ -472,7 +529,8 @@ function abrirModalAcompanhamentos(id, mudanca, nome, preco, edicao) {
             nomeItemComAcomp,
             precoFinal,
             id,
-            { nomeBase: nome, acompanhamentos: acompanhamentos, itensSeparados: separados, precoBase: precoBase }
+            { nomeBase: nome, acompanhamentos: acompanhamentos, itensSeparados: separados,
+              querTalher: querTalher, talheresExtras: talheresExtras, precoBase: precoBase }
         );
     };
 }

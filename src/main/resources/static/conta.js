@@ -400,9 +400,14 @@ async function repetirPedido(pedido) {
         const produto = produtos.find(p => String(p.id) === String(item.id).split("-")[0]);
         const selecionados = item.acompanhamentos || [];
         const separados = item.itensSeparados || [];
+        const querTalher = item.querTalher === true;
+        const talheresExtras = item.talheresExtras == null ? 0 : item.talheresExtras;
         if (!produto || !produto.disponivel || !Array.isArray(selecionados) || selecionados.length > 2 || !Array.isArray(separados)
                 || separados.length > 20 || separados.some(nome => typeof nome !== "string" || !nome.trim() || /[<>;,\/\r\n]/.test(nome))
                 || selecionados.some(nome => !acompanhamentos.some(a => a.nome === nome && a.disponivel))
+                || (item.querTalher != null && typeof item.querTalher !== "boolean")
+                || !Number.isInteger(talheresExtras) || talheresExtras < 0 || talheresExtras > 20
+                || (talheresExtras > 0 && !querTalher)
                 || !Number.isInteger(item.quantidade) || item.quantidade < 1 || item.quantidade > 100) {
             throw new Error("Algum item ou acompanhamento não está disponível. Monte a sacola novamente pelo cardápio.");
         }
@@ -410,15 +415,16 @@ async function repetirPedido(pedido) {
         if (produto.categoria === "PRATOS_DO_DIA" && produto.diaSemana !== dias[new Date().getDay()]) {
             throw new Error("Um prato deste pedido não está disponível hoje. Monte a sacola pelo cardápio.");
         }
-        const chave = selecionados.length || separados.length
-            ? `${produto.id}-p-${encodeURIComponent(JSON.stringify([selecionados, separados]))}` : String(produto.id);
+        const chave = selecionados.length || separados.length || querTalher
+            ? `${produto.id}-p-${encodeURIComponent(JSON.stringify([selecionados, separados, querTalher, talheresExtras]))}` : String(produto.id);
         const nome = produto.nome + (selecionados.length ? ` (${selecionados.join(", ")})` : "")
-            + (separados.length ? ` — SEPARADO: ${separados.join(", ")}` : "");
+            + (separados.length ? ` — SEPARADO: ${separados.join(", ")}` : "")
+            + (querTalher ? ` — TALHERES: ${talheresExtras + 1}` : "");
         if (novos[chave]) throw new Error("O pedido contém itens duplicados. Monte a sacola pelo cardápio.");
         novos[chave] = { id: chave, nome, nomeBase: produto.nome, categoria: produto.categoria,
             quantidade: item.quantidade, precoBase: Number(produto.preco),
-            preco: (Math.round(Number(produto.preco) * 100) + separados.length * 200) / 100,
-            acompanhamentos: selecionados, itensSeparados: separados };
+            preco: (Math.round(Number(produto.preco) * 100) + separados.length * 200 + talheresExtras * 200) / 100,
+            acompanhamentos: selecionados, itensSeparados: separados, querTalher, talheresExtras };
     }
     if (!confirm("Os itens serão colocados na sacola com os preços atuais, substituindo a sacola existente. Continuar?")) return;
     localStorage.setItem("carrinhoSaborCearense", JSON.stringify(novos));

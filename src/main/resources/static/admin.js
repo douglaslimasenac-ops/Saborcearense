@@ -1971,40 +1971,62 @@ function renderizarCupomIFood(pedido, janelaImpressao) {
             var tr = janelaImpressao.document.createElement("tr");
             
             var nomeTexto = item.nome ? item.nome.toString().toUpperCase() : "PRATO";
-            var nomeComanda = escaparHtml(nomeTexto);
+            var nomeSemTalheres = nomeTexto;
+            var marcadorTalheres = nomeSemTalheres.lastIndexOf(" — TALHERES: ");
+            if (marcadorTalheres < 0) marcadorTalheres = nomeSemTalheres.lastIndexOf(" — TALHERES EXTRA: ");
+            if (marcadorTalheres >= 0) nomeSemTalheres = nomeSemTalheres.substring(0, marcadorTalheres);
+            var nomeComanda = escaparHtml(nomeSemTalheres);
             var qtdTexto = item.quantidade || item.qtd || 1;
             var precoItem = obterPrecoItem(item);
             var subtotalItem = qtdTexto * precoItem;
-            var subtotalPrato = subtotalItem;
             var adicionais = [];
+            var adicionalPorPrato = 0;
             if (Array.isArray(item.itensSeparados) && item.itensSeparados.length) {
-                var adicionalPorPrato = Number(item.adicionalSeparados);
+                adicionalPorPrato = Number(item.adicionalSeparados);
                 if (item.adicionalSeparados == null || !Number.isFinite(adicionalPorPrato) ||
                     adicionalPorPrato < 0 || adicionalPorPrato > precoItem) {
                     throw new Error("Valor dos itens separados ausente ou inválido na comanda.");
                 }
-                var marcadorSeparado = nomeTexto.lastIndexOf(" — SEPARADO: ");
+                var marcadorSeparado = nomeSemTalheres.lastIndexOf(" — SEPARADO: ");
                 if (marcadorSeparado < 0) throw new Error("Descrição dos itens separados ausente na comanda.");
-                nomeComanda = escaparHtml(nomeTexto.substring(0, marcadorSeparado));
-                subtotalPrato = (precoItem - adicionalPorPrato) * Number(qtdTexto);
+                nomeComanda = escaparHtml(nomeSemTalheres.substring(0, marcadorSeparado));
                 adicionais = item.itensSeparados;
             }
-            
-            totalProdutosCalculado += subtotalItem;
-
-            if (adicionais.length) {
-                var valorSeparados = adicionalPorPrato * Number(qtdTexto);
-                tr.innerHTML = "<td colspan='3'><div style='display:grid;grid-template-columns:13% 60% 27%'>" +
-                    "<div>" + qtdTexto + "x</div><div style='font-style:italic;overflow-wrap:anywhere'>" + nomeComanda + "</div>" +
-                    "<div style='text-align:right;white-space:nowrap'>R$ " + subtotalPrato.toFixed(2).replace(".", ",") + "</div>" +
-                    "<div></div><div style='font-size:17px;font-weight:400 !important;font-style:normal;overflow-wrap:anywhere'>Separados: " +
-                    adicionais.map(escaparHtml).join(", ") + "</div>" +
-                    "<div style='font-size:17px;font-weight:400 !important;text-align:right;white-space:nowrap'>R$ " +
-                    valorSeparados.toFixed(2).replace(".", ",") + "</div></div></td>";
-            } else {
-                tr.innerHTML = "<td class='col-qtd'>" + qtdTexto + "x</td><td class='col-nome'>" + nomeComanda + "</td><td class='col-preco'>R$ " + subtotalPrato.toFixed(2).replace(".", ",") + "</td>";
+            var querTalher = item.querTalher === true;
+            var talheresExtras = Number(item.talheresExtras || 0);
+            var adicionalTalheres = 0;
+            if (querTalher) {
+                if (!Number.isInteger(talheresExtras) || talheresExtras < 0 || talheresExtras > 20 ||
+                    item.adicionalTalheres == null || !Number.isFinite(Number(item.adicionalTalheres))) {
+                    throw new Error("Valor ou quantidade de talheres inválido na comanda.");
+                }
+                adicionalTalheres = Number(item.adicionalTalheres);
+                if (adicionalTalheres !== talheresExtras * 2 ||
+                    !nomeTexto.includes(" — TALHERES: " + (talheresExtras + 1))) {
+                    throw new Error("Descrição ou valor dos talheres inválido na comanda.");
+                }
+            } else if (talheresExtras !== 0) {
+                throw new Error("Talheres extras sem opção de talher na comanda.");
             }
+            var subtotalPrato = (precoItem - adicionalPorPrato - adicionalTalheres) * Number(qtdTexto);
+            totalProdutosCalculado += subtotalItem;
+            tr.innerHTML = "<td class='col-qtd'>" + qtdTexto + "x</td><td class='col-nome'>" + nomeComanda +
+                "</td><td class='col-preco'>R$ " + subtotalPrato.toFixed(2).replace(".", ",") + "</td>";
             corpoTabelaItens.appendChild(tr);
+            if (adicionais.length) {
+                var trSeparados = janelaImpressao.document.createElement("tr");
+                var valorSeparados = adicionalPorPrato * Number(qtdTexto);
+                trSeparados.innerHTML = "<td></td><td class='col-nome'>Separados: " + adicionais.map(escaparHtml).join(", ") +
+                    "</td><td class='col-preco'>R$ " + valorSeparados.toFixed(2).replace(".", ",") + "</td>";
+                corpoTabelaItens.appendChild(trSeparados);
+            }
+            if (querTalher) {
+                var trTalheres = janelaImpressao.document.createElement("tr");
+                trTalheres.innerHTML = "<td></td><td class='col-nome'>Talheres: " + (talheresExtras + 1) +
+                    " (1 grátis, " + talheresExtras + " extra(s))</td><td class='col-preco'>R$ " +
+                    (adicionalTalheres * Number(qtdTexto)).toFixed(2).replace(".", ",") + "</td>";
+                corpoTabelaItens.appendChild(trTalheres);
+            }
         });
         containerPrincipal.appendChild(tabelaItens);
     } else {

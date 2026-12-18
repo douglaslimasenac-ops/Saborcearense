@@ -502,11 +502,14 @@ test("repetir pedido usa preços atuais e bloqueia produtos indisponíveis", asy
     };
     vm.runInNewContext(trecho, contexto);
     const pedido = { itens: JSON.stringify([{ id: "8-antigo", quantidade: 1, preco: 10,
-        acompanhamentos: ["Arroz"], itensSeparados: ["Farofa"] }]) };
+        acompanhamentos: ["Arroz"], itensSeparados: ["Farofa"], querTalher: true, talheresExtras: 2 }]) };
     await contexto.repetirPedido(pedido);
     const item = Object.values(JSON.parse(salvo.valor))[0];
-    assert.equal(item.preco, 27);
+    assert.equal(item.preco, 31);
     assert.match(item.id, /^8-p-/);
+    assert.equal(item.querTalher, true);
+    assert.equal(item.talheresExtras, 2);
+    assert.match(item.nome, /TALHERES: 3$/);
     assert.equal(contexto.location.href, "index.html");
     disponivel = false;
     salvo = null;

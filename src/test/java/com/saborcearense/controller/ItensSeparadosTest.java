@@ -118,6 +118,41 @@ class ItensSeparadosTest {
     }
 
     @Test
+    void cobraDoisReaisPorTalherExtraPorQuentinha() throws Exception {
+        Map<String, Object> dados = pedido();
+        var lista = (com.fasterxml.jackson.databind.node.ArrayNode) mapper.readTree((String) dados.get("itens"));
+        var item = lista.get(0);
+        ((com.fasterxml.jackson.databind.node.ObjectNode) item).put("nome",
+                "Prato teste (Maionese) — SEPARADO: Arroz, Maionese — TALHERES: 3");
+        ((com.fasterxml.jackson.databind.node.ObjectNode) item).put("querTalher", true);
+        ((com.fasterxml.jackson.databind.node.ObjectNode) item).put("talheresExtras", 2);
+        ((com.fasterxml.jackson.databind.node.ObjectNode) item).put("preco", 28);
+        dados.put("itens", lista.toString());
+        dados.put("valorTotal", 61);
+
+        var resposta = mapper.readTree(enviar(dados, 200));
+        var itemResposta = mapper.readTree(resposta.get("itens").asText()).get(0);
+        assertEquals(0, itemResposta.get("adicionalTalheres").decimalValue().compareTo(new BigDecimal("4.00")));
+        assertEquals(2, itemResposta.get("talheresExtras").intValue());
+    }
+
+    @Test
+    void talherGratisSoERegistradoQuandoClienteEscolhe() throws Exception {
+        Map<String, Object> dados = pedido();
+        var lista = (com.fasterxml.jackson.databind.node.ArrayNode) mapper.readTree((String) dados.get("itens"));
+        var item = (com.fasterxml.jackson.databind.node.ObjectNode) lista.get(0);
+        item.put("querTalher", true);
+        item.put("talheresExtras", 0);
+        item.put("nome", "Prato teste (Maionese) — SEPARADO: Arroz, Maionese — TALHERES: 1");
+        dados.put("itens", lista.toString());
+
+        var resposta = mapper.readTree(enviar(dados, 200));
+        var itemResposta = mapper.readTree(resposta.get("itens").asText()).get(0);
+        assertEquals(true, itemResposta.get("querTalher").booleanValue());
+        assertEquals(0, itemResposta.get("adicionalTalheres").decimalValue().compareTo(BigDecimal.ZERO));
+    }
+
+    @Test
     void somaOutrosProdutosSemConfundirAdicionalComEntrega() throws Exception {
         Produto bebida = new Produto();
         bebida.setNome("Bebida teste");
